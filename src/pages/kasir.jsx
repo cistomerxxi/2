@@ -304,55 +304,58 @@ export default function KasirPage() {
         </div>
 
         <Card className="h-fit lg:sticky lg:top-8">
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-3">
             <div className="rounded-lg bg-sidebar p-4 text-white">
               <p className="text-xs tracking-wide text-sidebar-foreground/80 uppercase">Total</p>
               <p className="mt-1 text-3xl font-extrabold tabular">{rupiah(total)}</p>
             </div>
-            <Field label="Tanggal" htmlFor="tgl">
-              <Input id="tgl" type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} />
-            </Field>
-            <Field label="Pelanggan" htmlFor="plg" hint="Kosongkan untuk pelanggan umum. Nama baru otomatis disimpan.">
-              <Input
-                id="plg"
-                list="daftar-pelanggan"
-                value={pelanggan}
-                onChange={(e) => setPelanggan(e.target.value)}
-                placeholder="Umum"
-              />
-              <datalist id="daftar-pelanggan">
-                {customers.map((c) => (
-                  <option key={c.nama} value={c.nama} />
-                ))}
-              </datalist>
-            </Field>
-            <Field label="Metode bayar" htmlFor="mtd">
-              <NativeSelect id="mtd" value={metode} onChange={(e) => setMetode(e.target.value)}>
-                {METODE_BAYAR.map((m) => (
-                  <option key={m}>{m}</option>
-                ))}
-              </NativeSelect>
-            </Field>
-            {metode === "Tunai" && (
-              <Field label="Uang diterima" htmlFor="byr">
-                <Input
-                  id="byr"
-                  inputMode="numeric"
-                  value={bayar}
-                  onChange={(e) => setBayar(e.target.value)}
-                  placeholder="0"
-                  className="text-right tabular"
-                />
-                {kembalian !== null && (
-                  <p className={`text-sm font-semibold ${kembalian < 0 ? "text-destructive" : "text-emerald-700"}`}>
-                    {kembalian < 0 ? "Kurang" : "Kembalian"} {rupiah(Math.abs(kembalian))}
-                  </p>
+            <Input
+              aria-label="Pelanggan"
+              list="daftar-pelanggan"
+              value={pelanggan}
+              onChange={(e) => setPelanggan(e.target.value)}
+              placeholder="Pelanggan (umum)"
+            />
+            <datalist id="daftar-pelanggan">
+              {customers.map((c) => (
+                <option key={c.nama} value={c.nama} />
+              ))}
+            </datalist>
+            <NativeSelect aria-label="Metode bayar" value={metode} onChange={(e) => setMetode(e.target.value)}>
+              {METODE_BAYAR.map((m) => (
+                <option key={m}>{m}</option>
+              ))}
+            </NativeSelect>
+            <details>
+              <summary className="cursor-pointer text-sm font-semibold text-muted-foreground">
+                Lainnya (tanggal, uang diterima, catatan)
+              </summary>
+              <div className="mt-3 space-y-3">
+                <Field label="Tanggal" htmlFor="tgl">
+                  <Input id="tgl" type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} />
+                </Field>
+                {metode === "Tunai" && (
+                  <Field label="Uang diterima" htmlFor="byr">
+                    <Input
+                      id="byr"
+                      inputMode="numeric"
+                      value={bayar}
+                      onChange={(e) => setBayar(e.target.value)}
+                      placeholder="0"
+                      className="text-right tabular"
+                    />
+                    {kembalian !== null && (
+                      <p className={`text-sm font-semibold ${kembalian < 0 ? "text-destructive" : "text-emerald-700"}`}>
+                        {kembalian < 0 ? "Kurang" : "Kembalian"} {rupiah(Math.abs(kembalian))}
+                      </p>
+                    )}
+                  </Field>
                 )}
-              </Field>
-            )}
-            <Field label="Catatan" htmlFor="ctt">
-              <Textarea id="ctt" rows={2} value={catatan} onChange={(e) => setCatatan(e.target.value)} />
-            </Field>
+                <Field label="Catatan" htmlFor="ctt">
+                  <Textarea id="ctt" rows={2} value={catatan} onChange={(e) => setCatatan(e.target.value)} />
+                </Field>
+              </div>
+            </details>
             <Button size="lg" className="w-full" disabled={saving || cart.length === 0} onClick={simpan}>
               {saving ? <Spinner /> : <CheckCircle2 />} Simpan transaksi
             </Button>
