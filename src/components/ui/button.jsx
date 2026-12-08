@@ -1,3 +1,4 @@
+import { cloneElement } from "react"
 import { cva } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
@@ -26,13 +27,14 @@ export const buttonVariants = cva(
   },
 )
 
-export function Button({ className, variant, size, type = "button", ...props }) {
+export function Button({ className, variant, size, type = "button", asChild, children, ...props }) {
+  const classes = cn(buttonVariants({ variant, size, className }))
+  if (asChild) {
+    return cloneElement(children, { ...props, "data-slot": "button", className: cn(classes, children.props.className) })
+  }
   return (
-    <button
-      type={type}
-      data-slot="button"
-      className={cn(buttonVariants({ variant, size, className }))}
-      {...props}
-    />
+    <button type={type} data-slot="button" className={classes} {...props}>
+      {children}
+    </button>
   )
 }
