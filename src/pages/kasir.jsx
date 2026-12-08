@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import { CheckCircle2, Copy, MessageCircle, Minus, Plus, Printer, X } from "lucide-react"
 import { supabase } from "@/lib/supabase"
@@ -11,11 +11,20 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 
-let keySeq = 0
-const newKey = () => `k${++keySeq}`
+const SIMPANAN = "keranjang"
+const newKey = () => `k${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
 const ribuan = (n) => (n === "" ? "" : Number(n).toLocaleString("id-ID"))
 const digit = (s) => s.replace(/\D/g, "")
 const rpWa = (n) => `Rp.${Math.round(n).toLocaleString("id-ID")}`
+
+function bacaKeranjang() {
+  try {
+    const data = JSON.parse(localStorage.getItem(SIMPANAN))
+    return Array.isArray(data) ? data : []
+  } catch {
+    return []
+  }
+}
 
 function teksWa(sale) {
   const baris = sale.items.map((i) => {
@@ -37,12 +46,20 @@ async function salin(teks) {
 export default function CatatPenjualanPage() {
   const { profile } = useAuth()
   const searchRef = useRef(null)
-  const [cart, setCart] = useState([])
+  const [cart, setCart] = useState(bacaKeranjang)
   const [tanggal, setTanggal] = useState(isoDate())
   const [catatan, setCatatan] = useState("")
   const [bayar, setBayar] = useState("")
   const [saving, setSaving] = useState(false)
   const [lastSale, setLastSale] = useState(null)
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SIMPANAN, JSON.stringify(cart))
+    } catch {
+      // penyimpanan browser tidak tersedia; keranjang tetap jalan di memori
+    }
+  }, [cart])
 
   const total = useMemo(() => cart.reduce((s, i) => s + Number(i.qty) * Number(i.harga_satuan), 0), [cart])
 
@@ -93,6 +110,12 @@ export default function CatatPenjualanPage() {
       total,
     })
     toast.success(`Transaksi ${noNota(id)} tersimpan`)
+    // hapus langsung, agar tidak muncul lagi walau halaman sudah ditinggalkan saat menyimpan
+    try {
+      localStorage.removeItem(SIMPANAN)
+    } catch {
+      // abaikan
+    }
     setCart([])
     setCatatan("")
     setBayar("")
