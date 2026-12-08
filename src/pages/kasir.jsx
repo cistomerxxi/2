@@ -173,9 +173,24 @@ export default function CatatPenjualanPage() {
                   onChange={(e) => update(i.key, { harga_satuan: digit(e.target.value) })}
                   className="h-8 w-28 text-right tabular"
                 />
-                <Button variant={i.kirim ? "default" : "outline"} size="sm" className="ml-auto" onClick={() => update(i.key, { kirim: !i.kirim })}>
-                  {i.kirim ? "Dikirim" : "Dibawa"}
-                </Button>
+                <div role="radiogroup" aria-label="Pengambilan barang" className="relative ml-auto grid grid-cols-2 rounded-full bg-muted p-0.5">
+                  <span
+                    aria-hidden="true"
+                    className={`absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-full bg-primary transition-transform ${i.kirim ? "translate-x-full" : ""}`}
+                  />
+                  {[false, true].map((kirim) => (
+                    <button
+                      key={String(kirim)}
+                      type="button"
+                      role="radio"
+                      aria-checked={!!i.kirim === kirim}
+                      onClick={() => update(i.key, { kirim })}
+                      className={`relative h-7 px-3 text-xs font-semibold ${!!i.kirim === kirim ? "text-primary-foreground" : "text-muted-foreground"}`}
+                    >
+                      {kirim ? "Dikirim" : "Dibawa"}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           ))}
