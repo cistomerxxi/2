@@ -20,7 +20,7 @@ const rpWa = (n) => `Rp.${Math.round(n).toLocaleString("id-ID")}`
 function teksWa(sale) {
   const baris = sale.items.map((i) => {
     const brand = i.brand && !i.nama_produk.toLowerCase().includes(i.brand.toLowerCase()) ? ` ${i.brand}` : ""
-    return `*${i.nama_produk}${brand}* # [${i.qty}pcs] _${rpWa(i.qty * i.harga_satuan)}_ - ${i.kirim ? "Dikirim" : "Dibawa"}`
+    return `• *${i.nama_produk}${brand}* # [${i.qty}pcs] _${rpWa(i.qty * i.harga_satuan)}_ - ${i.kirim ? "Dikirim" : "Dibawa"}`
   })
   return [...baris, `Total: *${rpWa(sale.total)}*`].join("\n")
 }

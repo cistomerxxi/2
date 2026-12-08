@@ -9,7 +9,7 @@ export const supabase = createClient(url, key, {
   auth: { persistSession: true, autoRefreshToken: true },
 })
 
-export const APP_NAME = import.meta.env.VITE_APP_NAME || "Sistem Penjualan"
+export const APP_NAME = import.meta.env.VITE_APP_NAME || "Sales Sharing gan"
 
 /**
  * Ambil semua baris melewati batas 1000 baris PostgREST.

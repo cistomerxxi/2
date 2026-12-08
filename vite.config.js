@@ -8,7 +8,7 @@ export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, process.cwd(), "")
   // GitHub Pages menyajikan repo "2" di https://<user>.github.io/2/
   const base = command === "build" ? env.VITE_BASE || "/2/" : "/"
-  const appName = env.VITE_APP_NAME || "Sistem Penjualan"
+  const appName = env.VITE_APP_NAME || "Sales Sharing gan"
 
   return {
     base,
@@ -20,7 +20,7 @@ export default defineConfig(({ command, mode }) => {
         includeAssets: ["icon.svg", "icon-maskable.svg"],
         manifest: {
           name: appName,
-          short_name: "Penjualan",
+          short_name: "Sales Sharing",
           description: "Kasir, penjualan, produk dan pelanggan",
           lang: "id",
           theme_color: "#0f3d3e",
