@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
-import { Eye, FileDown, FileSpreadsheet, Printer, ReceiptText, Search, Trash2 } from "lucide-react"
+import { Copy, Eye, FileDown, FileSpreadsheet, MessageCircle, Printer, ReceiptText, Search, Trash2 } from "lucide-react"
 import { fetchAll, supabase } from "@/lib/supabase"
 import { useAuth } from "@/hooks/use-auth"
 import { useDebounce } from "@/hooks/use-debounce"
@@ -37,6 +37,25 @@ function firstOfMonth() {
   return isoDate(new Date(d.getFullYear(), d.getMonth(), 1))
 }
 
+const rpWa = (n) => `Rp.${Math.round(Number(n)).toLocaleString("id-ID")}`
+
+function teksWa(items, total) {
+  const baris = items.map((i) => {
+    const brand = i.brand && !i.nama_produk.toLowerCase().includes(i.brand.toLowerCase()) ? ` ${i.brand}` : ""
+    return `*${i.nama_produk}${brand}* # [${Number(i.qty)}pcs] _${rpWa(i.subtotal)}_`
+  })
+  return [...baris, `Total: *${rpWa(total)}*`].join("\n")
+}
+
+async function salin(teks) {
+  try {
+    await navigator.clipboard.writeText(teks)
+    toast.success("Teks disalin")
+  } catch {
+    toast.error("Gagal menyalin teks")
+  }
+}
+
 function DetailDialog({ sale, onOpenChange, onDeleted }) {
   const { isAdmin } = useAuth()
   const [items, setItems] = useState(null)
@@ -45,15 +64,22 @@ function DetailDialog({ sale, onOpenChange, onDeleted }) {
   useEffect(() => {
     setItems(null)
     if (!sale) return
-    supabase
-      .from("sale_items")
-      .select("id,nama_produk,qty,harga_satuan,subtotal")
-      .eq("sale_id", sale.id)
-      .order("id")
-      .then(({ data, error }) => {
-        if (error) toast.error(errMsg(error))
-        setItems(data ?? [])
-      })
+    let aktif = true
+    async function muat() {
+      const { data, error } = await supabase.from("sale_items").select("*").eq("sale_id", sale.id).order("id")
+      if (error) toast.error(errMsg(error))
+      const rows = data ?? []
+      const ids = rows.map((i) => i.product_id).filter(Boolean)
+      const { data: produk } = ids.length
+        ? await supabase.from("products").select("id,brand").in("id", ids)
+        : { data: [] }
+      const brand = new Map((produk ?? []).map((p) => [p.id, p.brand]))
+      if (aktif) setItems(rows.map((i) => ({ ...i, brand: brand.get(i.product_id) })))
+    }
+    muat()
+    return () => {
+      aktif = false
+    }
   }, [sale])
 
   const nota = () =>
@@ -141,6 +167,18 @@ function DetailDialog({ sale, onOpenChange, onDeleted }) {
                 <Trash2 /> Hapus
               </Button>
             )}
+            <Button variant="outline" onClick={() => salin(teksWa(items, sale.total))} disabled={!items?.length}>
+              <Copy /> Salin teks
+            </Button>
+            <Button
+              variant="outline"
+              disabled={!items?.length}
+              onClick={() =>
+                window.open(`https://wa.me/?text=${encodeURIComponent(teksWa(items, sale.total))}`, "_blank", "noopener")
+              }
+            >
+              <MessageCircle /> WhatsApp
+            </Button>
             <Button onClick={nota} disabled={!items?.length}>
               <Printer /> Cetak nota
             </Button>
