@@ -1,20 +1,20 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
-import { CheckCircle2, Copy, MessageCircle, Minus, PackagePlus, Plus, Printer, ShoppingCart, Trash2 } from "lucide-react"
+import { CheckCircle2, Copy, MessageCircle, Minus, Plus, Printer, X } from "lucide-react"
 import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/hooks/use-auth"
 import { notaPdf } from "@/lib/export"
-import { METODE_BAYAR, errMsg, isoDate, noNota, parseAngka, rupiah } from "@/lib/utils"
+import { errMsg, isoDate, noNota, rupiah } from "@/lib/utils"
 import { ProductPicker } from "@/components/product-picker"
-import { EmptyState, PageHeader, Spinner } from "@/components/common"
+import { PageHeader, Spinner } from "@/components/common"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
-import { Input, NativeSelect, Textarea } from "@/components/ui/input"
-import { Field } from "@/components/ui/label"
+import { Card } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
 
 let keySeq = 0
 const newKey = () => `k${++keySeq}`
-
+const ribuan = (n) => (n === "" ? "" : Number(n).toLocaleString("id-ID"))
+const digit = (s) => s.replace(/\D/g, "")
 const rpWa = (n) => `Rp.${Math.round(n).toLocaleString("id-ID")}`
 
 function teksWa(sale) {
@@ -34,334 +34,176 @@ async function salin(teks) {
   }
 }
 
-export default function KasirPage() {
+export default function CatatPenjualanPage() {
   const { profile } = useAuth()
   const searchRef = useRef(null)
   const [cart, setCart] = useState([])
   const [tanggal, setTanggal] = useState(isoDate())
-  const [pelanggan, setPelanggan] = useState("")
-  const [metode, setMetode] = useState("Tunai")
   const [catatan, setCatatan] = useState("")
   const [bayar, setBayar] = useState("")
-  const [customers, setCustomers] = useState([])
   const [saving, setSaving] = useState(false)
   const [lastSale, setLastSale] = useState(null)
 
-  useEffect(() => {
-    supabase
-      .from("customers")
-      .select("nama")
-      .order("nama")
-      .limit(1000)
-      .then(({ data }) => setCustomers(data ?? []))
-  }, [])
-
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === "F2") {
-        e.preventDefault()
-        searchRef.current?.focus()
-      }
-    }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [])
-
-  const total = useMemo(
-    () => cart.reduce((s, i) => s + (Number(i.qty) || 0) * (Number(i.harga_satuan) || 0), 0),
-    [cart],
-  )
-  const bayarNum = parseAngka(bayar)
-  const kembalian = Number.isFinite(bayarNum) ? bayarNum - total : null
+  const total = useMemo(() => cart.reduce((s, i) => s + Number(i.qty) * Number(i.harga_satuan), 0), [cart])
 
   function addProduct(p) {
     setLastSale(null)
-    setCart((c) => {
-      const idx = c.findIndex((i) => i.product_id === p.id)
-      if (idx >= 0) {
-        const copy = [...c]
-        copy[idx] = { ...copy[idx], qty: Number(copy[idx].qty) + 1 }
-        return copy
-      }
-      return [
-        ...c,
-        {
-          key: newKey(),
-          product_id: p.id,
-          nama_produk: p.nama,
-          brand: p.brand,
-          qty: 1,
-          harga_satuan: Number(p.harga),
-        },
-      ]
-    })
+    setCart((c) =>
+      c.some((i) => i.product_id === p.id)
+        ? c.map((i) => (i.product_id === p.id ? { ...i, qty: Number(i.qty) + 1 } : i))
+        : [...c, { key: newKey(), product_id: p.id, nama_produk: p.nama, brand: p.brand, qty: 1, harga_satuan: Number(p.harga) }],
+    )
   }
 
   function addManual() {
     setLastSale(null)
-    setCart((c) => [
-      ...c,
-      { key: newKey(), product_id: null, nama_produk: "", qty: 1, harga_satuan: 0, manual: true },
-    ])
+    setCart((c) => [...c, { key: newKey(), product_id: null, nama_produk: "", qty: 1, harga_satuan: "", manual: true }])
   }
 
   const update = (key, patch) => setCart((c) => c.map((i) => (i.key === key ? { ...i, ...patch } : i)))
-  const remove = (key) => setCart((c) => c.filter((i) => i.key !== key))
 
   async function simpan() {
     const items = cart.map((i) => ({
       product_id: i.product_id,
-      nama_produk: String(i.nama_produk || "").trim(),
+      nama_produk: i.nama_produk.trim(),
       qty: Number(i.qty),
       harga_satuan: Number(i.harga_satuan),
     }))
-    if (!items.length) return toast.error("Keranjang masih kosong")
     if (items.some((i) => !i.nama_produk)) return toast.error("Nama item manual wajib diisi")
     if (items.some((i) => !(i.qty > 0))) return toast.error("Qty harus lebih dari 0")
-    if (items.some((i) => !(i.harga_satuan >= 0))) return toast.error("Harga tidak valid")
 
     setSaving(true)
     const { data: id, error } = await supabase.rpc("create_sale", {
       p_tanggal: tanggal,
-      p_pelanggan: pelanggan.trim() || null,
-      p_metode_bayar: metode,
+      p_pelanggan: null,
+      p_metode_bayar: "Tunai",
       p_catatan: catatan.trim() || null,
       p_items: items,
     })
     setSaving(false)
     if (error) return toast.error(errMsg(error))
 
-    const sale = {
+    setLastSale({
       id,
       tanggal,
-      pelanggan: pelanggan.trim(),
-      metode_bayar: metode,
+      metode_bayar: "Tunai",
       catatan: catatan.trim(),
       kasir: profile?.nama,
       items: items.map((item, n) => ({ ...item, brand: cart[n].brand, kirim: cart[n].kirim })),
       total,
-    }
-    setLastSale(sale)
-    toast.success(`Transaksi ${noNota(id)} tersimpan`, {
-      action: { label: "Cetak nota", onClick: () => notaPdf(sale) },
     })
-    if (pelanggan.trim() && !customers.some((c) => c.nama.toLowerCase() === pelanggan.trim().toLowerCase())) {
-      setCustomers((c) => [...c, { nama: pelanggan.trim() }])
-    }
+    toast.success(`Transaksi ${noNota(id)} tersimpan`)
     setCart([])
-    setPelanggan("")
     setCatatan("")
     setBayar("")
-    setMetode("Tunai")
   }
 
   return (
-    <>
-      <PageHeader title="Kasir" description="Cari produk lalu tekan Enter untuk menambahkan ke keranjang." />
+    <div className="mx-auto w-full max-w-xl min-w-0 space-y-3">
+      <PageHeader title="Catat Penjualan" />
+      <ProductPicker onSelect={addProduct} autoFocus inputRef={searchRef} />
+      <Button variant="link" size="sm" className="px-0" onClick={addManual}>
+        <Plus /> Item di luar daftar
+      </Button>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-        <div className="space-y-4">
-          <ProductPicker onSelect={addProduct} autoFocus inputRef={searchRef} />
-
-          {lastSale && (
-            <Card className="border-emerald-200 bg-emerald-50">
-              <CardContent className="space-y-3 p-4">
-                <div className="flex items-center gap-3">
-                  <CheckCircle2 className="size-6 text-emerald-600" />
-                  <div>
-                    <p className="font-bold text-emerald-900">{noNota(lastSale.id)} tersimpan</p>
-                    <p className="text-sm text-emerald-800">Total {rupiah(lastSale.total)}</p>
-                  </div>
-                </div>
-                <pre className="rounded-md border bg-white p-3 font-sans text-sm break-words whitespace-pre-wrap text-slate-800 select-all">
-                  {teksWa(lastSale)}
-                </pre>
-                <div className="flex flex-wrap gap-2">
-                  <Button asChild>
-                    <a href={`https://wa.me/?text=${encodeURIComponent(teksWa(lastSale))}`} target="_blank" rel="noreferrer">
-                      <MessageCircle /> Kirim ke WhatsApp
-                    </a>
-                  </Button>
-                  <Button variant="outline" onClick={() => salin(teksWa(lastSale))}>
-                    <Copy /> Salin teks
-                  </Button>
-                  <Button variant="outline" onClick={() => notaPdf(lastSale)}>
-                    <Printer /> Cetak nota PDF
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          <Card>
-            <div className="flex items-center justify-between border-b px-4 py-3">
-              <p className="font-bold">
-                Keranjang <span className="text-muted-foreground">({cart.length})</span>
-              </p>
-              <div className="flex gap-2">
-                <Button variant="ghost" size="sm" onClick={addManual}>
-                  <PackagePlus /> Item manual
-                </Button>
-                {cart.length > 0 && (
-                  <Button variant="ghost" size="sm" onClick={() => setCart([])}>
-                    <Trash2 /> Kosongkan
-                  </Button>
-                )}
-              </div>
-            </div>
-
-            {cart.length === 0 ? (
-              <EmptyState icon={ShoppingCart} title="Keranjang kosong">
-                Ketik nama produk di kolom pencarian di atas. Tekan F2 kapan saja untuk kembali ke
-                pencarian.
-              </EmptyState>
-            ) : (
-              <ul className="divide-y">
-                {cart.map((i) => (
-                  <li key={i.key} className="grid gap-3 px-4 py-3 sm:grid-cols-[1fr_auto] sm:items-center">
-                    <div className="min-w-0">
-                      {i.manual ? (
-                        <Input
-                          value={i.nama_produk}
-                          onChange={(e) => update(i.key, { nama_produk: e.target.value })}
-                          placeholder="Nama item manual"
-                          autoFocus
-                        />
-                      ) : (
-                        <>
-                          <p className="truncate font-semibold">{i.nama_produk}</p>
-                          <p className="text-xs text-muted-foreground">{i.brand || "Tanpa brand"}</p>
-                        </>
-                      )}
-                      <div className="mt-2 flex gap-1">
-                        {[false, true].map((kirim) => (
-                          <Button
-                            key={String(kirim)}
-                            size="sm"
-                            variant={!!i.kirim === kirim ? "default" : "outline"}
-                            aria-pressed={!!i.kirim === kirim}
-                            onClick={() => update(i.key, { kirim })}
-                          >
-                            {kirim ? "Dikirim" : "Dibawa"}
-                          </Button>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <div className="flex items-center rounded-md border">
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          onClick={() => update(i.key, { qty: Math.max(1, Number(i.qty) - 1) })}
-                          aria-label="Kurangi"
-                        >
-                          <Minus />
-                        </Button>
-                        <input
-                          type="number"
-                          min="0"
-                          step="any"
-                          value={i.qty}
-                          onChange={(e) => update(i.key, { qty: e.target.value })}
-                          className="h-8 w-14 border-x bg-transparent text-center text-sm outline-none tabular"
-                          aria-label="Qty"
-                        />
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          onClick={() => update(i.key, { qty: Number(i.qty) + 1 })}
-                          aria-label="Tambah"
-                        >
-                          <Plus />
-                        </Button>
-                      </div>
-                      <Input
-                        type="number"
-                        min="0"
-                        value={i.harga_satuan}
-                        onChange={(e) => update(i.key, { harga_satuan: e.target.value })}
-                        className="h-8 w-32 text-right tabular"
-                        aria-label="Harga satuan"
-                      />
-                      <span className="w-32 text-right font-bold tabular">
-                        {rupiah((Number(i.qty) || 0) * (Number(i.harga_satuan) || 0))}
-                      </span>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        onClick={() => remove(i.key)}
-                        aria-label="Hapus item"
-                        className="text-muted-foreground hover:text-destructive"
-                      >
-                        <Trash2 />
-                      </Button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-        </div>
-
-        <Card className="h-fit lg:sticky lg:top-8">
-          <CardContent className="space-y-3">
-            <div className="rounded-lg bg-sidebar p-4 text-white">
-              <p className="text-xs tracking-wide text-sidebar-foreground/80 uppercase">Total</p>
-              <p className="mt-1 text-3xl font-extrabold tabular">{rupiah(total)}</p>
-            </div>
-            <Input
-              aria-label="Pelanggan"
-              list="daftar-pelanggan"
-              value={pelanggan}
-              onChange={(e) => setPelanggan(e.target.value)}
-              placeholder="Pelanggan (umum)"
-            />
-            <datalist id="daftar-pelanggan">
-              {customers.map((c) => (
-                <option key={c.nama} value={c.nama} />
-              ))}
-            </datalist>
-            <NativeSelect aria-label="Metode bayar" value={metode} onChange={(e) => setMetode(e.target.value)}>
-              {METODE_BAYAR.map((m) => (
-                <option key={m}>{m}</option>
-              ))}
-            </NativeSelect>
-            <details>
-              <summary className="cursor-pointer text-sm font-semibold text-muted-foreground">
-                Lainnya (tanggal, uang diterima, catatan)
-              </summary>
-              <div className="mt-3 space-y-3">
-                <Field label="Tanggal" htmlFor="tgl">
-                  <Input id="tgl" type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} />
-                </Field>
-                {metode === "Tunai" && (
-                  <Field label="Uang diterima" htmlFor="byr">
-                    <Input
-                      id="byr"
-                      inputMode="numeric"
-                      value={bayar}
-                      onChange={(e) => setBayar(e.target.value)}
-                      placeholder="0"
-                      className="text-right tabular"
-                    />
-                    {kembalian !== null && (
-                      <p className={`text-sm font-semibold ${kembalian < 0 ? "text-destructive" : "text-emerald-700"}`}>
-                        {kembalian < 0 ? "Kurang" : "Kembalian"} {rupiah(Math.abs(kembalian))}
-                      </p>
-                    )}
-                  </Field>
-                )}
-                <Field label="Catatan" htmlFor="ctt">
-                  <Textarea id="ctt" rows={2} value={catatan} onChange={(e) => setCatatan(e.target.value)} />
-                </Field>
-              </div>
-            </details>
-            <Button size="lg" className="w-full" disabled={saving || cart.length === 0} onClick={simpan}>
-              {saving ? <Spinner /> : <CheckCircle2 />} Simpan transaksi
+      {lastSale && (
+        <Card className="space-y-3 p-3">
+          <p className="flex items-center gap-2 font-bold text-emerald-700">
+            <CheckCircle2 className="size-5" /> {noNota(lastSale.id)} tersimpan
+          </p>
+          <pre className="rounded-md bg-muted p-3 font-sans text-sm break-words whitespace-pre-wrap select-all">
+            {teksWa(lastSale)}
+          </pre>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild>
+              <a href={`https://wa.me/?text=${encodeURIComponent(teksWa(lastSale))}`} target="_blank" rel="noreferrer">
+                <MessageCircle /> WhatsApp
+              </a>
             </Button>
-          </CardContent>
+            <Button variant="outline" onClick={() => salin(teksWa(lastSale))}>
+              <Copy /> Salin
+            </Button>
+            <Button variant="outline" onClick={() => notaPdf(lastSale)}>
+              <Printer /> Nota
+            </Button>
+          </div>
         </Card>
+      )}
+
+      {cart.length > 0 && (
+        <Card className="gap-0 divide-y py-0">
+          {cart.map((i) => (
+            <div key={i.key} className="space-y-2 p-3">
+              <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  {i.manual ? (
+                    <Input value={i.nama_produk} onChange={(e) => update(i.key, { nama_produk: e.target.value })} placeholder="Nama item" />
+                  ) : (
+                    <p className="text-sm font-semibold break-words">
+                      {i.nama_produk} <span className="font-normal text-muted-foreground">{i.brand}</span>
+                    </p>
+                  )}
+                </div>
+                <p className="text-sm font-bold whitespace-nowrap tabular">{rupiah(Number(i.qty) * Number(i.harga_satuan))}</p>
+                <button aria-label="Hapus item" className="text-muted-foreground" onClick={() => setCart((c) => c.filter((x) => x.key !== i.key))}>
+                  <X className="size-4" />
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center rounded-md border">
+                  <Button variant="ghost" size="icon-sm" aria-label="Kurangi" onClick={() => update(i.key, { qty: Math.max(1, Number(i.qty) - 1) })}>
+                    <Minus />
+                  </Button>
+                  <input
+                    inputMode="numeric"
+                    aria-label="Qty"
+                    value={i.qty}
+                    onChange={(e) => update(i.key, { qty: digit(e.target.value) })}
+                    className="w-9 bg-transparent text-center text-sm outline-none"
+                  />
+                  <Button variant="ghost" size="icon-sm" aria-label="Tambah" onClick={() => update(i.key, { qty: Number(i.qty) + 1 })}>
+                    <Plus />
+                  </Button>
+                </div>
+                <Input
+                  inputMode="numeric"
+                  aria-label="Harga satuan"
+                  placeholder="Harga"
+                  value={ribuan(i.harga_satuan)}
+                  onChange={(e) => update(i.key, { harga_satuan: digit(e.target.value) })}
+                  className="h-8 w-28 text-right tabular"
+                />
+                <Button variant={i.kirim ? "default" : "outline"} size="sm" className="ml-auto" onClick={() => update(i.key, { kirim: !i.kirim })}>
+                  {i.kirim ? "Dikirim" : "Dibawa"}
+                </Button>
+              </div>
+            </div>
+          ))}
+        </Card>
+      )}
+
+      <details className="text-sm">
+        <summary className="cursor-pointer font-semibold text-muted-foreground">Lainnya (tanggal, uang diterima, catatan)</summary>
+        <div className="mt-2 space-y-2">
+          <Input type="date" aria-label="Tanggal" value={tanggal} onChange={(e) => setTanggal(e.target.value)} />
+          <Input inputMode="numeric" placeholder="Uang diterima" value={ribuan(bayar)} onChange={(e) => setBayar(digit(e.target.value))} />
+          {bayar !== "" && (
+            <p className="font-semibold">
+              {bayar - total < 0 ? "Kurang" : "Kembalian"} {rupiah(Math.abs(bayar - total))}
+            </p>
+          )}
+          <Input placeholder="Catatan" value={catatan} onChange={(e) => setCatatan(e.target.value)} />
+        </div>
+      </details>
+
+      <div className="flex items-center justify-between border-t pt-3">
+        <p className="text-sm text-muted-foreground">
+          Total <span className="ml-1 text-lg font-extrabold text-foreground tabular">{rupiah(total)}</span>
+        </p>
+        <Button disabled={saving || cart.length === 0} onClick={simpan}>
+          {saving ? <Spinner /> : <CheckCircle2 />} Simpan
+        </Button>
       </div>
-    </>
+    </div>
   )
 }

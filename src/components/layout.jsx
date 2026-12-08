@@ -17,8 +17,8 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 const NAV = [
-  { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
-  { to: "/kasir", label: "Kasir", icon: ShoppingCart },
+  { to: "/", label: "Catat Penjualan", icon: ShoppingCart, end: true },
+  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/penjualan", label: "Penjualan", icon: ReceiptText },
   { to: "/produk", label: "Produk", icon: Package },
   { to: "/pelanggan", label: "Pelanggan", icon: Users },
@@ -86,7 +86,7 @@ function SidebarBody({ onNavigate }) {
 export function Layout() {
   const [open, setOpen] = useState(false)
   return (
-    <div className="min-h-dvh lg:pl-64">
+    <div className="min-h-dvh overflow-x-clip lg:pl-64">
       <aside className="fixed inset-y-0 left-0 hidden w-64 lg:block">
         <SidebarBody />
       </aside>
@@ -110,7 +110,7 @@ export function Layout() {
         </SheetContent>
       </Dialog>
 
-      <main className="mx-auto max-w-7xl px-4 py-6 pb-24 sm:px-6 lg:px-8 lg:py-8">
+      <main className="mx-auto w-full max-w-7xl min-w-0 px-4 py-6 pb-24 sm:px-6 lg:px-8 lg:py-8">
         <Outlet />
       </main>
     </div>

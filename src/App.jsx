@@ -53,8 +53,8 @@ export default function App() {
       <Suspense fallback={<FullLoader />}>
         <Routes>
           <Route element={<Layout />}>
-            <Route index element={<Dashboard />} />
-            <Route path="kasir" element={<Kasir />} />
+            <Route index element={<Kasir />} />
+            <Route path="dashboard" element={<Dashboard />} />
             <Route path="penjualan" element={<Penjualan />} />
             <Route path="produk" element={<Produk />} />
             <Route path="pelanggan" element={<Pelanggan />} />
