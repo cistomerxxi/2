@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
-import { CheckCircle2, Minus, PackagePlus, Plus, Printer, ShoppingCart, Trash2 } from "lucide-react"
+import { CheckCircle2, Copy, MessageCircle, Minus, PackagePlus, Plus, Printer, ShoppingCart, Trash2 } from "lucide-react"
 import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/hooks/use-auth"
 import { notaPdf } from "@/lib/export"
@@ -14,6 +14,25 @@ import { Field } from "@/components/ui/label"
 
 let keySeq = 0
 const newKey = () => `k${++keySeq}`
+
+const rpWa = (n) => `Rp.${Math.round(n).toLocaleString("id-ID")}`
+
+function teksWa(sale) {
+  const baris = sale.items.map((i) => {
+    const brand = i.brand && !i.nama_produk.toLowerCase().includes(i.brand.toLowerCase()) ? ` ${i.brand}` : ""
+    return `*${i.nama_produk}${brand}* # [${i.qty}pcs] _${rpWa(i.qty * i.harga_satuan)}_ - ${i.kirim ? "Dikirim" : "Dibawa"}`
+  })
+  return [...baris, `Total: *${rpWa(sale.total)}*`].join("\n")
+}
+
+async function salin(teks) {
+  try {
+    await navigator.clipboard.writeText(teks)
+    toast.success("Teks disalin")
+  } catch {
+    toast.error("Gagal menyalin, salin manual dari pratinjau")
+  }
+}
 
 export default function KasirPage() {
   const { profile } = useAuth()
@@ -119,7 +138,7 @@ export default function KasirPage() {
       metode_bayar: metode,
       catatan: catatan.trim(),
       kasir: profile?.nama,
-      items,
+      items: items.map((item, n) => ({ ...item, brand: cart[n].brand, kirim: cart[n].kirim })),
       total,
     }
     setLastSale(sale)
@@ -146,7 +165,7 @@ export default function KasirPage() {
 
           {lastSale && (
             <Card className="border-emerald-200 bg-emerald-50">
-              <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+              <CardContent className="space-y-3 p-4">
                 <div className="flex items-center gap-3">
                   <CheckCircle2 className="size-6 text-emerald-600" />
                   <div>
@@ -154,9 +173,22 @@ export default function KasirPage() {
                     <p className="text-sm text-emerald-800">Total {rupiah(lastSale.total)}</p>
                   </div>
                 </div>
-                <Button variant="outline" onClick={() => notaPdf(lastSale)}>
-                  <Printer /> Cetak nota PDF
-                </Button>
+                <pre className="rounded-md border bg-white p-3 font-sans text-sm break-words whitespace-pre-wrap text-slate-800 select-all">
+                  {teksWa(lastSale)}
+                </pre>
+                <div className="flex flex-wrap gap-2">
+                  <Button asChild>
+                    <a href={`https://wa.me/?text=${encodeURIComponent(teksWa(lastSale))}`} target="_blank" rel="noreferrer">
+                      <MessageCircle /> Kirim ke WhatsApp
+                    </a>
+                  </Button>
+                  <Button variant="outline" onClick={() => salin(teksWa(lastSale))}>
+                    <Copy /> Salin teks
+                  </Button>
+                  <Button variant="outline" onClick={() => notaPdf(lastSale)}>
+                    <Printer /> Cetak nota PDF
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           )}
@@ -201,6 +233,19 @@ export default function KasirPage() {
                           <p className="text-xs text-muted-foreground">{i.brand || "Tanpa brand"}</p>
                         </>
                       )}
+                      <div className="mt-2 flex gap-1">
+                        {[false, true].map((kirim) => (
+                          <Button
+                            key={String(kirim)}
+                            size="sm"
+                            variant={!!i.kirim === kirim ? "default" : "outline"}
+                            aria-pressed={!!i.kirim === kirim}
+                            onClick={() => update(i.key, { kirim })}
+                          >
+                            {kirim ? "Dikirim" : "Dibawa"}
+                          </Button>
+                        ))}
+                      </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <div className="flex items-center rounded-md border">
