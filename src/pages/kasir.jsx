@@ -1,12 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
-import { CalendarDays, CheckCircle2, MessageCircle, Minus, Plus, ShoppingCart, X } from "lucide-react"
+import {
+  CalendarDays,
+  CheckCircle2,
+  ChevronDown,
+  CirclePlus,
+  MessageCircle,
+  Minus,
+  Plus,
+  ShoppingBasket,
+  X,
+} from "lucide-react"
 import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/hooks/use-auth"
 import { bagikanNota } from "@/lib/nota-gambar"
 import { errMsg, isoDate, noNota, rupiah } from "@/lib/utils"
 import { ProductPicker } from "@/components/product-picker"
-import { EmptyState, Spinner } from "@/components/common"
+import { Spinner } from "@/components/common"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -22,8 +32,7 @@ const digit = (s) => s.replace(/\D/g, "")
 function labelTanggal(iso) {
   if (!iso) return "Pilih tanggal"
   const [y, m, d] = iso.split("-").map(Number)
-  const teks = `${d} ${BULAN[m - 1]}`
-  return iso === isoDate() ? `Hari ini, ${teks}` : `${teks} ${y}`
+  return `${d} ${BULAN[m - 1]} ${y}`
 }
 
 function bacaKeranjang() {
@@ -64,6 +73,10 @@ export default function CatatPenjualanPage() {
 
   const total = useMemo(() => cart.reduce((s, i) => s + Number(i.qty) * Number(i.harga_satuan), 0), [cart])
   const jumlah = cart.reduce((s, i) => s + (Number(i.qty) || 0), 0)
+  const dalamKeranjang = useMemo(
+    () => Object.fromEntries(cart.filter((i) => i.product_id).map((i) => [i.product_id, Number(i.qty) || 0])),
+    [cart],
+  )
 
   function addProduct(p) {
     setLastSale(null)
@@ -126,12 +139,14 @@ export default function CatatPenjualanPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-xl min-w-0 space-y-4">
+    <div className="mx-auto w-full max-w-xl min-w-0 space-y-3">
+      {/* 1. judul + tanggal */}
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-extrabold tracking-tight">Catat Penjualan</h1>
-        <label className="relative flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border bg-card px-3.5 text-sm font-semibold">
-          <CalendarDays className="size-4 text-muted-foreground" />
+        <h1 className="text-2xl font-extrabold tracking-tight">Catat Penjualan</h1>
+        <label className="relative flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-full border bg-card pr-3 pl-3.5 text-sm font-semibold">
+          <CalendarDays className="size-4 text-primary" />
           {labelTanggal(tanggal)}
+          <ChevronDown className="size-4 text-muted-foreground" />
           <input
             type="date"
             aria-label="Tanggal nota"
@@ -142,15 +157,18 @@ export default function CatatPenjualanPage() {
         </label>
       </div>
 
-      <div className="space-y-1">
-        <ProductPicker onSelect={addProduct} autoFocus={!LAYAR_SENTUH} inputRef={searchRef} />
+      {/* 2. cari produk (aksi utama) */}
+      <ProductPicker onSelect={addProduct} autoFocus={!LAYAR_SENTUH} inputRef={searchRef} dalamKeranjang={dalamKeranjang} />
+
+      <div className="flex items-center justify-between gap-3 px-1">
         <button
           type="button"
           onClick={addManual}
-          className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 px-1 text-sm font-semibold text-primary"
+          className="inline-flex min-h-9 cursor-pointer items-center gap-2 text-sm font-semibold text-primary"
         >
-          <Plus className="size-4" /> Barang tidak ditemukan? Tambahkan manual
+          <CirclePlus className="size-[18px]" /> Tambah produk manual
         </button>
+        <span className="text-xs text-muted-foreground">Opsional</span>
       </div>
 
       {lastSale && (
@@ -164,130 +182,148 @@ export default function CatatPenjualanPage() {
         </Card>
       )}
 
-      {cart.length === 0 && !lastSale && (
-        <EmptyState icon={ShoppingCart} title="Keranjang masih kosong">
-          Cari produk di atas untuk mulai mencatat penjualan.
-        </EmptyState>
-      )}
+      {/* 3. keranjang: daftar barang + total + simpan dalam satu kartu */}
+      <Card className="gap-0 py-0">
+        <div className="flex items-center justify-between px-4 py-3">
+          <h2 className="text-base font-bold">Keranjang</h2>
+          <span className="rounded-full bg-muted px-3 py-1 text-xs font-semibold">{cart.length} produk</span>
+        </div>
 
-      {cart.length > 0 && (
-        <Card className="gap-0 divide-y overflow-hidden py-0">
-          {cart.map((i) => (
-            <div key={i.key} className="space-y-2.5 px-3 py-3">
-              {/* baris 1: nama + brand (maksimal 2 baris teks) */}
-              <div className="flex items-start gap-2">
-                <div className="min-w-0 flex-1">
-                  {i.manual ? (
-                    <Input
-                      value={i.nama_produk}
-                      onChange={(e) => update(i.key, { nama_produk: e.target.value })}
-                      placeholder="Nama item"
-                      className="h-10 text-base"
-                    />
-                  ) : (
-                    <p className="line-clamp-2 text-sm leading-snug font-semibold">
-                      {i.nama_produk} <span className="font-normal text-muted-foreground">{i.brand}</span>
-                    </p>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  aria-label="Hapus item"
-                  className="-mt-1 -mr-2 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-muted"
-                  onClick={() => setCart((c) => c.filter((x) => x.key !== i.key))}
-                >
-                  <X className="size-4" />
-                </button>
-              </div>
-
-              {/* baris 2: jumlah, harga, dibawa/dikirim */}
-              <div className="flex items-center gap-2">
-                <div className="flex h-10 shrink-0 items-center rounded-xl border bg-background">
+        {cart.length === 0 ? (
+          <div className="flex flex-col items-center border-t px-6 pt-5 pb-6 text-center">
+            <div className="grid size-14 place-items-center rounded-2xl bg-accent text-accent-foreground">
+              <ShoppingBasket className="size-6" />
+            </div>
+            <p className="mt-3 font-bold">Belum ada produk</p>
+            <p className="mt-1 text-sm text-muted-foreground">Cari dan pilih produk untuk mulai mencatat penjualan.</p>
+          </div>
+        ) : (
+          <div className="divide-y border-t">
+            {cart.map((i) => (
+              <div key={i.key} className="space-y-2.5 px-3 py-3">
+                {/* baris 1: nama + brand (maksimal 2 baris teks) */}
+                <div className="flex items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    {i.manual ? (
+                      <Input
+                        value={i.nama_produk}
+                        onChange={(e) => update(i.key, { nama_produk: e.target.value })}
+                        placeholder="Nama item"
+                        className="h-10 text-base"
+                      />
+                    ) : (
+                      <p className="line-clamp-2 text-sm leading-snug font-semibold">
+                        {i.nama_produk} <span className="font-normal text-muted-foreground">{i.brand}</span>
+                      </p>
+                    )}
+                  </div>
                   <button
                     type="button"
-                    aria-label="Kurangi"
-                    className="grid h-10 w-8 cursor-pointer place-items-center"
-                    onClick={() => update(i.key, { qty: Math.max(1, Number(i.qty) - 1) })}
+                    aria-label="Hapus item"
+                    className="-mt-1 -mr-2 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-muted"
+                    onClick={() => setCart((c) => c.filter((x) => x.key !== i.key))}
                   >
-                    <Minus className="size-4" />
+                    <X className="size-4" />
                   </button>
+                </div>
+
+                {/* baris 2: jumlah, harga, dibawa/dikirim */}
+                <div className="flex items-center gap-2">
+                  <div className="flex h-10 shrink-0 items-center rounded-xl border bg-background">
+                    <button
+                      type="button"
+                      aria-label="Kurangi"
+                      className="grid h-10 w-8 cursor-pointer place-items-center"
+                      onClick={() => update(i.key, { qty: Math.max(1, Number(i.qty) - 1) })}
+                    >
+                      <Minus className="size-4" />
+                    </button>
+                    <input
+                      inputMode="numeric"
+                      aria-label="Qty"
+                      value={i.qty}
+                      onFocus={(e) => e.target.select()}
+                      onChange={(e) => update(i.key, { qty: digit(e.target.value) })}
+                      className="w-7 bg-transparent text-center text-base font-semibold outline-none tabular"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Tambah"
+                      className="grid h-10 w-8 cursor-pointer place-items-center"
+                      onClick={() => update(i.key, { qty: Number(i.qty) + 1 })}
+                    >
+                      <Plus className="size-4" />
+                    </button>
+                  </div>
+                  {/* satu harga: tampil total barang, saat diketuk mengubah harga satuan */}
                   <input
                     inputMode="numeric"
-                    aria-label="Qty"
-                    value={i.qty}
-                    onChange={(e) => update(i.key, { qty: digit(e.target.value) })}
-                    className="w-7 bg-transparent text-center text-base font-semibold outline-none tabular"
+                    aria-label="Harga"
+                    placeholder="Harga"
+                    value={ribuan(editHarga === i.key || i.harga_satuan === "" ? i.harga_satuan : Number(i.qty) * Number(i.harga_satuan))}
+                    onFocus={() => setEditHarga(i.key)}
+                    onBlur={() => setEditHarga(null)}
+                    onChange={(e) => update(i.key, { harga_satuan: digit(e.target.value) })}
+                    className="h-10 min-w-0 flex-1 rounded-xl border bg-background px-2 text-right text-sm font-bold outline-none tabular focus:border-ring focus:ring-[3px] focus:ring-ring/30"
                   />
-                  <button
-                    type="button"
-                    aria-label="Tambah"
-                    className="grid h-10 w-8 cursor-pointer place-items-center"
-                    onClick={() => update(i.key, { qty: Number(i.qty) + 1 })}
-                  >
-                    <Plus className="size-4" />
-                  </button>
-                </div>
-                {/* satu harga: tampil total barang, saat diketuk mengubah harga satuan */}
-                <input
-                  inputMode="numeric"
-                  aria-label="Harga"
-                  placeholder="Harga"
-                  value={ribuan(editHarga === i.key || i.harga_satuan === "" ? i.harga_satuan : Number(i.qty) * Number(i.harga_satuan))}
-                  onFocus={() => setEditHarga(i.key)}
-                  onBlur={() => setEditHarga(null)}
-                  onChange={(e) => update(i.key, { harga_satuan: digit(e.target.value) })}
-                  className="h-10 min-w-0 flex-1 rounded-xl border bg-background px-2 text-right text-sm font-bold outline-none tabular focus:border-ring focus:ring-[3px] focus:ring-ring/30"
-                />
-                <div role="radiogroup" aria-label="Pengambilan barang" className="relative grid shrink-0 grid-cols-2 rounded-full bg-muted p-0.5">
-                  <span
-                    aria-hidden="true"
-                    className={`absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-full bg-primary transition-transform ${i.kirim ? "translate-x-full" : ""}`}
-                  />
-                  {[false, true].map((kirim) => (
-                    <button
-                      key={String(kirim)}
-                      type="button"
-                      role="radio"
-                      aria-checked={!!i.kirim === kirim}
-                      onClick={() => update(i.key, { kirim })}
-                      className={`relative h-9 cursor-pointer px-2 text-xs font-semibold transition-colors ${!!i.kirim === kirim ? "text-primary-foreground" : "text-muted-foreground"}`}
-                    >
-                      {kirim ? "Dikirim" : "Dibawa"}
-                    </button>
-                  ))}
+                  <div role="radiogroup" aria-label="Pengambilan barang" className="relative grid shrink-0 grid-cols-2 rounded-full bg-muted p-0.5">
+                    <span
+                      aria-hidden="true"
+                      className={`absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-full bg-primary transition-transform ${i.kirim ? "translate-x-full" : ""}`}
+                    />
+                    {[false, true].map((kirim) => (
+                      <button
+                        key={String(kirim)}
+                        type="button"
+                        role="radio"
+                        aria-checked={!!i.kirim === kirim}
+                        onClick={() => update(i.key, { kirim })}
+                        className={`relative h-9 cursor-pointer px-2 text-xs font-semibold transition-colors ${!!i.kirim === kirim ? "text-primary-foreground" : "text-muted-foreground"}`}
+                      >
+                        {kirim ? "Dikirim" : "Dibawa"}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
-        </Card>
-      )}
-
-      {cart.length > 0 &&
-        (bukaCatatan ? (
-          <Input autoFocus placeholder="Catatan" value={catatan} onChange={(e) => setCatatan(e.target.value)} className="h-11 text-base" />
-        ) : (
-          <button
-            type="button"
-            onClick={() => setBukaCatatan(true)}
-            className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 px-1 text-sm font-semibold text-primary"
-          >
-            <Plus className="size-4" /> Tambah catatan
-          </button>
-        ))}
-
-      {cart.length > 0 && (
-        <div className="sticky bottom-[calc(var(--offset-nav)+env(safe-area-inset-bottom))] z-20 rounded-2xl border bg-card/95 p-3 shadow-lg backdrop-blur desk:bottom-4">
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0 pl-1">
-              <p className="text-xs text-muted-foreground">Total · {jumlah} barang</p>
-              <p className="truncate text-xl font-extrabold tabular">{rupiah(total)}</p>
-            </div>
-            <Button size="lg" className="h-12 min-w-36 rounded-xl" disabled={saving} onClick={simpan}>
-              {saving ? <Spinner /> : <CheckCircle2 />} Simpan
-            </Button>
+            ))}
           </div>
+        )}
+
+        {cart.length > 0 && (
+          <div className="border-t px-3 py-1.5">
+            {bukaCatatan ? (
+              <Input autoFocus placeholder="Catatan" value={catatan} onChange={(e) => setCatatan(e.target.value)} className="my-1 h-10 text-base" />
+            ) : (
+              <button
+                type="button"
+                onClick={() => setBukaCatatan(true)}
+                className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 px-1 text-sm font-semibold text-primary"
+              >
+                <Plus className="size-4" /> Tambah catatan
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* total + simpan: menempel di atas menu bawah saat keranjang panjang */}
+        <div className="sticky bottom-[calc(var(--offset-nav)+env(safe-area-inset-bottom))] z-20 flex items-center gap-3 rounded-b-xl border-t bg-card px-4 py-3 shadow-[0_-8px_14px_-10px_rgba(0,0,0,0.18)] desk:bottom-0">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-xs text-muted-foreground">
+              Total penjualan{cart.length > 0 ? ` · ${jumlah} barang` : ""}
+            </p>
+            <p className="truncate text-xl font-extrabold tabular">{rupiah(total)}</p>
+          </div>
+          <Button
+            size="lg"
+            className="h-12 shrink-0 rounded-xl px-5 disabled:bg-accent disabled:text-muted-foreground disabled:opacity-100"
+            disabled={saving || cart.length === 0}
+            onClick={simpan}
+          >
+            {saving ? <Spinner /> : <CheckCircle2 />} Simpan Penjualan
+          </Button>
         </div>
-      )}
+      </Card>
     </div>
   )
 }

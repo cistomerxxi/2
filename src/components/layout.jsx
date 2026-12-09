@@ -19,6 +19,15 @@ const NAV = [
 const TABS = NAV.filter((n) => !n.admin)
 const EXTRA = NAV.filter((n) => n.admin)
 
+/** Keterangan di bawah nama aplikasi pada bilah atas HP, sesuai halaman */
+const SUBJUDUL = {
+  "/": "Pencatatan penjualan",
+  "/penjualan": "Riwayat penjualan",
+  "/produk": "Daftar produk",
+  "/pelanggan": "Data pelanggan",
+  "/pengguna": "Kelola pengguna",
+}
+
 /** Input yang memunculkan keyboard (bukan checkbox, tombol, tanggal, dll.) */
 const TANPA_KEYBOARD = ["checkbox", "radio", "button", "submit", "reset", "range", "file", "color", "date", "time", "month"]
 function memunculkanKeyboard(el) {
@@ -27,15 +36,15 @@ function memunculkanKeyboard(el) {
   return el.matches("input") && !TANPA_KEYBOARD.includes(el.type)
 }
 
-function Logo({ compact }) {
+function Logo({ sub = "Kasir & manajemen toko" }) {
   return (
     <div className="flex items-center gap-2.5">
-      <div className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground">
-        <ShoppingCart className="size-[18px]" strokeWidth={2.25} />
+      <div className="grid size-10 place-items-center rounded-full bg-primary text-primary-foreground">
+        <ShoppingCart className="size-5" strokeWidth={2.25} />
       </div>
       <div className="leading-tight">
         <p className="text-sm font-bold">{APP_NAME}</p>
-        {!compact && <p className="text-[11px] text-muted-foreground">Kasir & manajemen toko</p>}
+        <p className="text-xs text-muted-foreground">{sub}</p>
       </div>
     </div>
   )
@@ -203,13 +212,13 @@ export function Layout() {
       </aside>
 
       <header className="sticky top-0 z-30 border-b bg-background/85 pt-[env(safe-area-inset-top)] backdrop-blur desk:hidden">
-        <div className="mx-auto flex h-14 max-w-xl items-center px-4">
-          <Logo compact />
+        <div className="mx-auto flex h-16 max-w-xl items-center px-4">
+          <Logo sub={SUBJUDUL[pathname] ?? "Kasir & manajemen toko"} />
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl min-w-0 px-4 py-5 pb-36 sm:px-6 lg:px-8 lg:py-8 desk:pb-8">
-        <PasangAplikasi className="mx-auto mb-4 max-w-xl" />
+      <main className="mx-auto w-full max-w-7xl min-w-0 px-4 py-4 pb-36 sm:px-6 lg:px-8 lg:py-8 desk:pb-8">
+        <PasangAplikasi className="mx-auto mb-3 max-w-xl" />
         <Outlet />
       </main>
 

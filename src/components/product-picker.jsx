@@ -5,8 +5,13 @@ import { useDebounce } from "@/hooks/use-debounce"
 import { cn, rupiah } from "@/lib/utils"
 import { Spinner } from "@/components/common"
 
-/** Pencarian produk memakai fungsi search_products (tahan typo spasi/strip, kode, brand). */
-export function ProductPicker({ onSelect, autoFocus, inputRef: externalRef }) {
+const SENTUH = typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches
+
+/**
+ * Pencarian produk memakai fungsi search_products (tahan typo spasi/strip, kode, brand).
+ * `dalamKeranjang`: { [product_id]: qty } untuk menandai produk yang sudah dipilih.
+ */
+export function ProductPicker({ onSelect, autoFocus, inputRef: externalRef, dalamKeranjang = {} }) {
   const [q, setQ] = useState("")
   const dq = useDebounce(q.trim(), 220)
   const [items, setItems] = useState([])
@@ -46,7 +51,9 @@ export function ProductPicker({ onSelect, autoFocus, inputRef: externalRef }) {
     setQ("")
     setItems([])
     setOpen(false)
-    inputRef.current?.focus()
+    // HP: tutup keyboard agar keranjang langsung terlihat; komputer: tetap siap mengetik
+    if (SENTUH) inputRef.current?.blur()
+    else inputRef.current?.focus()
   }
 
   function onKeyDown(e) {
@@ -69,7 +76,7 @@ export function ProductPicker({ onSelect, autoFocus, inputRef: externalRef }) {
 
   return (
     <div className="relative">
-      <Search className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground" />
+      <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground" />
       <input
         ref={inputRef}
         autoFocus={autoFocus}
@@ -81,18 +88,20 @@ export function ProductPicker({ onSelect, autoFocus, inputRef: externalRef }) {
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         onKeyDown={onKeyDown}
-        placeholder="Cari nama produk, brand, atau kode…  (F2)"
-        className="h-12 w-full rounded-lg border border-input bg-card pr-10 pl-11 text-base shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40"
+        placeholder="Cari produk, brand, atau kode…"
+        enterKeyHint="search"
+        autoComplete="off"
+        className="h-12 w-full rounded-2xl border border-input bg-card pr-11 pl-12 text-base shadow-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40"
         role="combobox"
         aria-expanded={show}
         aria-autocomplete="list"
       />
-      {loading && <Spinner className="absolute top-1/2 right-3.5 -translate-y-1/2" />}
+      {loading && <Spinner className="absolute top-1/2 right-4 -translate-y-1/2" />}
 
       {show && (
         <div
           ref={listRef}
-          className="absolute z-40 mt-1.5 max-h-80 w-full overflow-y-auto rounded-lg border bg-popover p-1 shadow-lg"
+          className="absolute z-40 mt-1.5 max-h-80 w-full overflow-y-auto rounded-2xl border bg-popover p-1.5 shadow-lg"
           role="listbox"
         >
           {items.length === 0 && !loading && dq && (
@@ -100,31 +109,41 @@ export function ProductPicker({ onSelect, autoFocus, inputRef: externalRef }) {
               Produk “{dq}” tidak ditemukan
             </p>
           )}
-          {items.map((p, i) => (
-            <button
-              type="button"
-              key={p.id}
-              data-idx={i}
-              role="option"
-              aria-selected={i === active}
-              onMouseDown={(e) => e.preventDefault()}
-              onMouseEnter={() => setActive(i)}
-              onClick={() => pick(p)}
-              className={cn(
-                "flex w-full cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-left",
-                i === active && "bg-accent",
-              )}
-            >
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold">{p.nama}</span>
-                <span className="block text-xs text-muted-foreground">
-                  {p.brand || "Tanpa brand"}
-                  {p.sku ? ` · ${p.sku}` : ""}
+          {items.map((p, i) => {
+            const n = dalamKeranjang[p.id] || 0
+            return (
+              <button
+                type="button"
+                key={p.id}
+                data-idx={i}
+                role="option"
+                aria-selected={i === active}
+                onMouseDown={(e) => e.preventDefault()}
+                onMouseEnter={() => setActive(i)}
+                onClick={() => pick(p)}
+                className={cn(
+                  "flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left",
+                  i === active && "bg-accent",
+                )}
+              >
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-semibold">{p.nama}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {p.brand || "Tanpa brand"}
+                    {p.sku ? ` · ${p.sku}` : ""}
+                  </span>
                 </span>
-              </span>
-              <span className="shrink-0 text-sm font-bold tabular">{rupiah(p.harga)}</span>
-            </button>
-          ))}
+                <span className="shrink-0 text-right">
+                  <span className="block text-sm font-bold tabular">{rupiah(p.harga)}</span>
+                  {n > 0 && (
+                    <span className="mt-0.5 inline-block rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground">
+                      Di keranjang ×{n}
+                    </span>
+                  )}
+                </span>
+              </button>
+            )
+          })}
         </div>
       )}
     </div>
