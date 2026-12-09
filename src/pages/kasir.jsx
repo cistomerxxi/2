@@ -85,6 +85,7 @@ export default function CatatPenjualanPage() {
       nama_produk: i.nama_produk.trim(),
       qty: Number(i.qty),
       harga_satuan: Number(i.harga_satuan),
+      kirim: !!i.kirim,
     }))
     if (!tanggal) return toast.error("Tanggal wajib diisi")
     if (items.some((i) => !i.nama_produk)) return toast.error("Nama item manual wajib diisi")
@@ -107,7 +108,7 @@ export default function CatatPenjualanPage() {
       metode_bayar: "Tunai",
       catatan: catatan.trim(),
       kasir: profile?.nama,
-      items: items.map((item, n) => ({ ...item, brand: cart[n].brand, kirim: cart[n].kirim })),
+      items: items.map((item, n) => ({ ...item, brand: cart[n].brand })),
       total,
     })
     toast.success(`Transaksi ${noNota(id)} tersimpan`)
