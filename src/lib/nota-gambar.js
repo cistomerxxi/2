@@ -1,4 +1,4 @@
-const LEBAR = 420
+const LEBAR = 320
 
 const font = (tebal, ukuran) => `${tebal} ${ukuran}px Nunito, sans-serif`
 const angka = (n) => Math.round(n).toLocaleString("id-ID")
@@ -15,25 +15,28 @@ function pecah(ctx, teks, maks) {
 }
 
 async function buatGambar(sale) {
-  await Promise.all([400, 600, 800].map((w) => document.fonts.load(font(w, 12)))).catch(() => {})
+  await Promise.all([400, 700, 800].map((w) => document.fonts.load(font(w, 13)))).catch(() => {})
   const canvas = document.createElement("canvas")
   let ctx = canvas.getContext("2d")
-  ctx.font = font(600, 12)
+  ctx.font = font(700, 13)
   const items = sale.items.map((i) => {
     const brand = i.brand && !i.nama_produk.toLowerCase().includes(i.brand.toLowerCase()) ? ` ${i.brand}` : ""
-    const baris = pecah(ctx, i.nama_produk + brand, LEBAR - 28)
-    return { ...i, baris, tinggi: baris.length * 15 + 25 }
+    const baris = pecah(ctx, i.nama_produk + brand, LEBAR - 52)
+    return { ...i, baris, tinggi: baris.length * 17 + 36 }
   })
-  const tinggi = 32 + items.reduce((s, i) => s + i.tinggi, 0) + 4
+  const kartu = items.reduce((s, i) => s + i.tinggi, 0)
+  const tinggi = 48 + 12 + kartu + 12
 
   canvas.width = LEBAR * 3
   canvas.height = tinggi * 3
   ctx = canvas.getContext("2d")
   ctx.scale(3, 3)
 
-  const kotak = (x, y, w, h, warna) => {
+  const kotak = (x, y, w, h, r, warna) => {
     ctx.fillStyle = warna
-    ctx.fillRect(x, y, w, h)
+    ctx.beginPath()
+    ctx.roundRect(x, y, w, h, r)
+    ctx.fill()
   }
   const tulis = (teks, x, y, f, warna, rata = "left") => {
     ctx.font = f
@@ -43,29 +46,42 @@ async function buatGambar(sale) {
   }
 
   // warna mengikuti tampilan web
-  kotak(0, 0, LEBAR, tinggi, "#f9f8f5")
-  kotak(0, 0, LEBAR, 32, "#012e31")
+  kotak(0, 0, LEBAR, tinggi, 0, "#f9f8f5")
+  kotak(0, 0, LEBAR, 48, 0, "#012e31")
+  kotak(14, 14, 5, 20, 3, "#ebb362")
   const [th, bl, tg] = sale.tanggal.split("-")
-  const hari = new Date(th, bl - 1, tg).toLocaleDateString("id-ID", { weekday: "long" })
-  tulis(`${hari}, ${tg}/${bl}/${th}`, 14, 21, font(800, 12), "#fff")
+  const judul = new Date(th, bl - 1, tg).toLocaleDateString("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  })
+  tulis(judul, 28, 29, font(800, 15), "#fff")
 
-  let atas = 32
+  kotak(12, 60, LEBAR - 24, kartu, 12, "#e4e2dc")
+  kotak(13, 61, LEBAR - 26, kartu - 2, 11, "#fff")
+
+  let atas = 60
   items.forEach((i, n) => {
-    if (n) kotak(14, atas, LEBAR - 28, 0.5, "#dcdad3")
-    let y = atas + 17
+    if (n) kotak(13, atas, LEBAR - 26, 1, 0, "#e4e2dc")
+    let y = atas + 20
     for (const b of i.baris) {
-      tulis(b, 14, y, font(600, 12), "#10292b")
-      y += 15
+      tulis(b, 26, y, font(700, 13), "#10292b")
+      y += 17
     }
-    // jumlah dibuat tebal dan jelas
+    y += 4
+    // jumlah tebal dan jelas
     const qty = `${Number(i.qty)} pcs`
-    tulis(qty, 14, y, font(800, 12), "#10292b")
+    tulis(qty, 26, y, font(800, 12), "#10292b")
     // riwayat tidak menyimpan status dibawa/dikirim
     if ("kirim" in i) {
-      const x = 14 + ctx.measureText(qty).width + 6
-      tulis(`· ${i.kirim ? "Dikirim" : "Dibawa"}`, x, y, font(600, 11), "#667477")
+      const status = i.kirim ? "Dikirim" : "Dibawa"
+      const x = 34 + ctx.measureText(qty).width
+      ctx.font = font(700, 11)
+      kotak(x, y - 12, ctx.measureText(status).width + 16, 17, 9, "#02444a")
+      tulis(status, x + 8, y, font(700, 11), "#fff")
     }
-    tulis(angka(i.qty * i.harga_satuan), LEBAR - 14, y, font(800, 12), "#02444a", "right")
+    tulis(`Rp ${angka(i.qty * i.harga_satuan)}`, LEBAR - 26, y, font(800, 13), "#10292b", "right")
     atas += i.tinggi
   })
 
