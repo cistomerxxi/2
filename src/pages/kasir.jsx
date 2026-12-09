@@ -47,6 +47,7 @@ export default function CatatPenjualanPage() {
   const { profile } = useAuth()
   const searchRef = useRef(null)
   const [cart, setCart] = useState(bacaKeranjang)
+  const [editHarga, setEditHarga] = useState(null)
   const [tanggal, setTanggal] = useState(isoDate())
   const [catatan, setCatatan] = useState("")
   const [bayar, setBayar] = useState("")
@@ -156,45 +157,47 @@ export default function CatatPenjualanPage() {
       {cart.length > 0 && (
         <Card className="gap-0 divide-y py-0">
           {cart.map((i) => (
-            <div key={i.key} className="space-y-2 p-3">
-              <div className="flex items-start gap-2">
+            <div key={i.key} className="space-y-2 px-3 py-2.5">
+              <div className="flex items-center gap-2">
                 <div className="min-w-0 flex-1">
                   {i.manual ? (
-                    <Input value={i.nama_produk} onChange={(e) => update(i.key, { nama_produk: e.target.value })} placeholder="Nama item" />
+                    <Input value={i.nama_produk} onChange={(e) => update(i.key, { nama_produk: e.target.value })} placeholder="Nama item" className="h-8" />
                   ) : (
-                    <p className="text-sm font-semibold break-words">
+                    <p className="truncate text-sm font-semibold">
                       {i.nama_produk} <span className="font-normal text-muted-foreground">{i.brand}</span>
                     </p>
                   )}
                 </div>
-                <p className="text-sm font-bold whitespace-nowrap tabular">{rupiah(Number(i.qty) * Number(i.harga_satuan))}</p>
                 <button aria-label="Hapus item" className="text-muted-foreground" onClick={() => setCart((c) => c.filter((x) => x.key !== i.key))}>
                   <X className="size-4" />
                 </button>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <div className="flex items-center rounded-md border">
-                  <Button variant="ghost" size="icon-sm" aria-label="Kurangi" onClick={() => update(i.key, { qty: Math.max(1, Number(i.qty) - 1) })}>
-                    <Minus />
-                  </Button>
+                  <button aria-label="Kurangi" className="grid h-8 w-7 place-items-center" onClick={() => update(i.key, { qty: Math.max(1, Number(i.qty) - 1) })}>
+                    <Minus className="size-3.5" />
+                  </button>
                   <input
                     inputMode="numeric"
                     aria-label="Qty"
                     value={i.qty}
                     onChange={(e) => update(i.key, { qty: digit(e.target.value) })}
-                    className="w-9 bg-transparent text-center text-sm outline-none"
+                    className="w-6 bg-transparent text-center text-sm outline-none"
                   />
-                  <Button variant="ghost" size="icon-sm" aria-label="Tambah" onClick={() => update(i.key, { qty: Number(i.qty) + 1 })}>
-                    <Plus />
-                  </Button>
+                  <button aria-label="Tambah" className="grid h-8 w-7 place-items-center" onClick={() => update(i.key, { qty: Number(i.qty) + 1 })}>
+                    <Plus className="size-3.5" />
+                  </button>
                 </div>
-                <Input
+                {/* satu harga: tampil total barang, saat diketuk mengubah harga satuan */}
+                <input
                   inputMode="numeric"
-                  aria-label="Harga satuan"
+                  aria-label="Harga"
                   placeholder="Harga"
-                  value={ribuan(i.harga_satuan)}
+                  value={ribuan(editHarga === i.key || i.harga_satuan === "" ? i.harga_satuan : Number(i.qty) * Number(i.harga_satuan))}
+                  onFocus={() => setEditHarga(i.key)}
+                  onBlur={() => setEditHarga(null)}
                   onChange={(e) => update(i.key, { harga_satuan: digit(e.target.value) })}
-                  className="h-8 w-28 text-right tabular"
+                  className="h-8 w-[5.5rem] border-b border-dashed bg-transparent text-center text-sm font-bold outline-none tabular focus:border-primary"
                 />
                 <div role="radiogroup" aria-label="Pengambilan barang" className="relative ml-auto grid grid-cols-2 rounded-full bg-muted p-0.5">
                   <span
@@ -208,7 +211,7 @@ export default function CatatPenjualanPage() {
                       role="radio"
                       aria-checked={!!i.kirim === kirim}
                       onClick={() => update(i.key, { kirim })}
-                      className={`relative h-7 px-3 text-xs font-semibold ${!!i.kirim === kirim ? "text-primary-foreground" : "text-muted-foreground"}`}
+                      className={`relative h-7 px-2 text-xs font-semibold ${!!i.kirim === kirim ? "text-primary-foreground" : "text-muted-foreground"}`}
                     >
                       {kirim ? "Dikirim" : "Dibawa"}
                     </button>
