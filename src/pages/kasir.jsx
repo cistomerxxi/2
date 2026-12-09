@@ -4,6 +4,7 @@ import { CheckCircle2, Copy, MessageCircle, Minus, Plus, Printer, X } from "luci
 import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/hooks/use-auth"
 import { notaPdf } from "@/lib/export"
+import { bagikanNota } from "@/lib/nota-gambar"
 import { errMsg, isoDate, noNota, rupiah } from "@/lib/utils"
 import { ProductPicker } from "@/components/product-picker"
 import { PageHeader, Spinner } from "@/components/common"
@@ -40,6 +41,14 @@ async function salin(teks) {
     toast.success("Teks disalin")
   } catch {
     toast.error("Gagal menyalin, salin manual dari pratinjau")
+  }
+}
+
+async function kirimGambar(sale) {
+  try {
+    if (await bagikanNota(sale)) toast.success("Gambar diunduh, lampirkan di WhatsApp")
+  } catch (e) {
+    toast.error(errMsg(e))
   }
 }
 
@@ -139,10 +148,8 @@ export default function CatatPenjualanPage() {
             {teksWa(lastSale)}
           </pre>
           <div className="flex flex-wrap gap-2">
-            <Button asChild>
-              <a href={`https://wa.me/?text=${encodeURIComponent(teksWa(lastSale))}`} target="_blank" rel="noreferrer">
-                <MessageCircle /> WhatsApp
-              </a>
+            <Button onClick={() => kirimGambar(lastSale)}>
+              <MessageCircle /> WhatsApp
             </Button>
             <Button variant="outline" onClick={() => salin(teksWa(lastSale))}>
               <Copy /> Salin
