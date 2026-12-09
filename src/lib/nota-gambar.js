@@ -81,7 +81,8 @@ async function buatGambar(sale) {
       kotak(x, y - 12, ctx.measureText(status).width + 16, 17, 9, "#02444a")
       tulis(status, x + 8, y, font(700, 11), "#fff")
     }
-    tulis(`Rp ${angka(i.qty * i.harga_satuan)}`, LEBAR - 26, y, font(800, 13), "#10292b", "right")
+    // harga dibedakan dari judul: lebih besar dan berwarna hijau
+    tulis(`Rp ${angka(i.qty * i.harga_satuan)}`, LEBAR - 26, y + 1, font(800, 15), "#0d7a5f", "right")
     atas += i.tinggi
   })
 
