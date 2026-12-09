@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Field } from "@/components/ui/label"
 import { Spinner } from "@/components/common"
+import { PasangAplikasi } from "@/components/pasang-aplikasi"
 
 export default function LoginPage() {
   const [email, setEmail] = useState("")
@@ -44,38 +45,41 @@ export default function LoginPage() {
       </div>
 
       <div className="flex items-center justify-center p-6">
-        <form onSubmit={submit} className="w-full max-w-sm space-y-5">
-          <div>
-            <h1 className="text-2xl font-extrabold tracking-tight">Masuk</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Gunakan akun yang sudah didaftarkan oleh admin.
-            </p>
-          </div>
-          <Field label="Email" htmlFor="email">
-            <Input
-              id="email"
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="nama@toko.com"
-            />
-          </Field>
-          <Field label="Kata sandi" htmlFor="password">
-            <Input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </Field>
-          <Button type="submit" size="lg" className="w-full" disabled={busy}>
-            {busy ? <Spinner /> : <LogIn />} Masuk
-          </Button>
-        </form>
+        <div className="w-full max-w-sm">
+          <form onSubmit={submit} className="space-y-5">
+            <div>
+              <h1 className="text-2xl font-extrabold tracking-tight">Masuk</h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Gunakan akun yang sudah didaftarkan oleh admin.
+              </p>
+            </div>
+            <Field label="Email" htmlFor="email">
+              <Input
+                id="email"
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="nama@toko.com"
+              />
+            </Field>
+            <Field label="Kata sandi" htmlFor="password">
+              <Input
+                id="password"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </Field>
+            <Button type="submit" size="lg" className="w-full" disabled={busy}>
+              {busy ? <Spinner /> : <LogIn />} Masuk
+            </Button>
+          </form>
+          <PasangAplikasi className="mt-6" />
+        </div>
       </div>
     </div>
   )

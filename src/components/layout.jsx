@@ -5,6 +5,7 @@ import { useAuth } from "@/hooks/use-auth"
 import { APP_NAME } from "@/lib/supabase"
 import { BottomSheetContent, Dialog, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
+import { PasangAplikasi } from "@/components/pasang-aplikasi"
 import { cn } from "@/lib/utils"
 
 const NAV = [
@@ -175,6 +176,7 @@ export function Layout() {
       </header>
 
       <main className="mx-auto w-full max-w-7xl min-w-0 px-4 py-5 pb-36 sm:px-6 lg:px-8 lg:py-8 lg:pb-8">
+        <PasangAplikasi className="mx-auto mb-4 max-w-xl" />
         <Outlet />
       </main>
 
