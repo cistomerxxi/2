@@ -1,4 +1,4 @@
-const LEBAR = 400
+const LEBAR = 480
 const GELAP = "#0f172a"
 const BIRU = "#3b6fd8"
 
@@ -57,17 +57,17 @@ async function buatGambar(sale) {
   await Promise.all([600, 700, 800].map((w) => document.fonts.load(font(w, 13)))).catch(() => {})
   const canvas = document.createElement("canvas")
   let ctx = canvas.getContext("2d")
-  ctx.font = font(700, 14)
+  ctx.font = font(700, 13)
   const items = sale.items.map((i) => {
     const brand = i.brand && !i.nama_produk.toLowerCase().includes(i.brand.toLowerCase()) ? ` ${i.brand}` : ""
     const nama = i.nama_produk + brand
-    const baris = pecah(ctx, nama, LEBAR - 22 - 93 - 14)
+    const baris = pecah(ctx, nama, 378)
     const status = "kirim" in i
-    const isi = Math.max(60, baris.length * 18 + (status ? 31 : 4))
-    return { ...i, nama, baris, status, isi, tinggi: isi + 20 }
+    const isi = Math.max(48, baris.length * 16 + (status ? 26 : 2))
+    return { ...i, nama, baris, status, isi, tinggi: isi + 14 }
   })
   const kartu = items.reduce((s, i) => s + i.tinggi, 0)
-  const tinggi = 56 + kartu + 24
+  const tinggi = 44 + kartu + 14
 
   canvas.width = LEBAR * 3
   canvas.height = tinggi * 3
@@ -100,9 +100,9 @@ async function buatGambar(sale) {
 
   kotak(0, 0, LEBAR, tinggi, 0, "#f3f6fd")
 
-  // header: ikon kalender, garis pemisah, tanggal
-  ikon(IKON.kalender, 16, 16, 24, BIRU)
-  kotak(49, 14, 1, 28, 0, "#cbd5e6")
+  // header ringkas: ikon kalender, garis pemisah, tanggal
+  ikon(IKON.kalender, 14, 12, 20, BIRU)
+  kotak(44, 11, 1, 22, 0, "#cbd5e6")
   const [th, bl, tg] = sale.tanggal.split("-")
   const judul = new Date(th, bl - 1, tg).toLocaleDateString("id-ID", {
     weekday: "long",
@@ -110,61 +110,61 @@ async function buatGambar(sale) {
     month: "long",
     year: "numeric",
   })
-  tulis(judul, 62, 35, font(800, 17), GELAP)
+  tulis(judul, 56, 28, font(800, 15), GELAP)
 
-  // kartu putih berbayang lembut
+  // kartu putih tipis, barang dipisah garis halus
   ctx.save()
-  ctx.shadowColor = "rgba(30,50,110,0.10)"
-  ctx.shadowBlur = 10
-  ctx.shadowOffsetY = 2
-  kotak(11, 56, LEBAR - 22, kartu, 16, "#fff")
+  ctx.shadowColor = "rgba(30,50,110,0.08)"
+  ctx.shadowBlur = 8
+  ctx.shadowOffsetY = 1
+  kotak(10, 44, LEBAR - 20, kartu, 12, "#fff")
   ctx.restore()
 
-  let atas = 56
+  let atas = 44
   items.forEach((i, n) => {
-    if (n) kotak(21, atas, LEBAR - 42, 1, 0, "#e8edf6")
-    const y0 = atas + 10
+    if (n) kotak(18, atas, LEBAR - 36, 0.75, 0, "#e3e9f4")
+    const y0 = atas + 7
 
     // blok kiri: ikon sesuai nama barang dan jumlah
-    kotak(21, y0, 51, 60, 12, "#eef2fb")
-    ikon(pilihIkon(i.nama), 34.5, y0 + 8, 24, BIRU)
-    tulis(`${Number(i.qty)} pcs`, 46.5, y0 + 51, font(800, 12), "#475569", "center")
-    kotak(82, y0 + 2, 1, i.isi - 4, 0, "#dde3ef")
+    kotak(18, y0, 44, 48, 10, "#eef2fb")
+    ikon(pilihIkon(i.nama), 30, y0 + 6, 20, BIRU)
+    tulis(`${Number(i.qty)} pcs`, 40, y0 + 41, font(800, 11), "#475569", "center")
+    kotak(70, y0 + 2, 0.75, i.isi - 4, 0, "#dde3ef")
 
     // nama barang
-    let y = y0 + 15
+    let y = y0 + 12
     for (const b of i.baris) {
-      tulis(b, 93, y, font(700, 14), GELAP)
-      y += 18
+      tulis(b, 80, y, font(700, 13), GELAP)
+      y += 16
     }
 
     // status (tidak tersedia pada riwayat)
     if (i.status) {
       const teks = i.kirim ? "Dikirim" : "Dibawa"
       const warna = i.kirim ? ["#dcfce7", "#16a34a"] : ["#dbeafe", "#1d4ed8"]
-      ctx.font = font(700, 12)
-      const lebar = ctx.measureText(teks).width + 34
-      const yp = y0 + i.isi - 21
-      kotak(93, yp, lebar, 21, 11, warna[0])
+      ctx.font = font(700, 11)
+      const lebar = ctx.measureText(teks).width + 28
+      const yp = y0 + i.isi - 18
+      kotak(80, yp, lebar, 18, 9, warna[0])
       if (i.kirim) {
         ctx.fillStyle = "#22c55e"
         ctx.beginPath()
-        ctx.arc(104, yp + 10.5, 7, 0, Math.PI * 2)
+        ctx.arc(89, yp + 9, 6, 0, Math.PI * 2)
         ctx.fill()
         ctx.strokeStyle = "#fff"
-        ctx.lineWidth = 1.7
+        ctx.lineWidth = 1.5
         ctx.beginPath()
-        ctx.moveTo(100.8, yp + 10.8)
-        ctx.lineTo(103, yp + 13)
-        ctx.lineTo(107.4, yp + 8.2)
+        ctx.moveTo(86.4, yp + 9.2)
+        ctx.lineTo(88.3, yp + 11.1)
+        ctx.lineTo(92, yp + 7.2)
         ctx.stroke()
       } else {
-        ikon(IKON.tas, 97, yp + 3.5, 14, warna[1], 2.2)
+        ikon(IKON.tas, 83, yp + 3, 12, warna[1], 2.2)
       }
-      tulis(teks, 115, yp + 15, font(700, 12), warna[1])
+      tulis(teks, 99, yp + 13, font(700, 11), warna[1])
     }
 
-    tulis(`Rp ${angka(i.qty * i.harga_satuan)}`, LEBAR - 22, y0 + i.isi - 3, font(800, 18), GELAP, "right")
+    tulis(`Rp ${angka(i.qty * i.harga_satuan)}`, LEBAR - 22, y0 + i.isi - 3, font(800, 15), GELAP, "right")
     atas += i.tinggi
   })
 
