@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
-import { Copy, Eye, FileDown, FileSpreadsheet, MessageCircle, ReceiptText, Search, Trash2 } from "lucide-react"
+import { Eye, MessageCircle, ReceiptText, Search, Trash2 } from "lucide-react"
 import { fetchAll, supabase } from "@/lib/supabase"
 import { useAuth } from "@/hooks/use-auth"
 import { useDebounce } from "@/hooks/use-debounce"
-import { exportExcel, exportPdf } from "@/lib/export"
+import { bagikanNota } from "@/lib/nota-gambar"
 import { METODE_BAYAR, angka, errMsg, isoDate, noNota, rupiah, tanggal, tanggalWaktu } from "@/lib/utils"
 import { ConfirmDialog, EmptyState, PageHeader, Pagination, Spinner } from "@/components/common"
 import { Button } from "@/components/ui/button"
@@ -12,48 +12,14 @@ import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Input, NativeSelect } from "@/components/ui/input"
 import { Field } from "@/components/ui/label"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableFooter,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 
 const PAGE = 20
 
 function firstOfMonth() {
   const d = new Date()
   return isoDate(new Date(d.getFullYear(), d.getMonth(), 1))
-}
-
-const rpWa = (n) => `Rp.${Math.round(Number(n)).toLocaleString("id-ID")}`
-
-function teksWa(items, total) {
-  const baris = items.map((i) => {
-    const brand = i.brand && !i.nama_produk.toLowerCase().includes(i.brand.toLowerCase()) ? ` ${i.brand}` : ""
-    return `• *${i.nama_produk}${brand}* # [${Number(i.qty)}pcs] _${rpWa(i.subtotal)}_`
-  })
-  return [...baris, `Total: *${rpWa(total)}*`].join("\n")
-}
-
-async function salin(teks) {
-  try {
-    await navigator.clipboard.writeText(teks)
-    toast.success("Teks disalin")
-  } catch {
-    toast.error("Gagal menyalin teks")
-  }
 }
 
 function DetailDialog({ sale, onOpenChange, onDeleted }) {
@@ -81,6 +47,14 @@ function DetailDialog({ sale, onOpenChange, onDeleted }) {
       aktif = false
     }
   }, [sale])
+
+  async function kirimGambar() {
+    try {
+      if (await bagikanNota({ tanggal: sale.tanggal, items })) toast.success("Gambar diunduh, lampirkan di WhatsApp")
+    } catch (e) {
+      toast.error(errMsg(e))
+    }
+  }
 
   async function hapus() {
     const { error } = await supabase.from("sales").delete().eq("id", sale.id)
@@ -156,15 +130,7 @@ function DetailDialog({ sale, onOpenChange, onDeleted }) {
                 <Trash2 /> Hapus
               </Button>
             )}
-            <Button variant="outline" onClick={() => salin(teksWa(items, sale.total))} disabled={!items?.length}>
-              <Copy /> Salin teks
-            </Button>
-            <Button
-              disabled={!items?.length}
-              onClick={() =>
-                window.open(`https://wa.me/?text=${encodeURIComponent(teksWa(items, sale.total))}`, "_blank", "noopener")
-              }
-            >
+            <Button disabled={!items?.length} onClick={kirimGambar}>
               <MessageCircle /> WhatsApp
             </Button>
           </DialogFooter>
@@ -194,7 +160,6 @@ export default function PenjualanPage() {
   const [count, setCount] = useState(0)
   const [summary, setSummary] = useState({ total: 0, trx: 0 })
   const [loading, setLoading] = useState(true)
-  const [exporting, setExporting] = useState(false)
   const [detail, setDetail] = useState(null)
 
   const build = useCallback(
@@ -210,14 +175,14 @@ export default function PenjualanPage() {
     [from, to, metode, dq],
   )
 
-  const SELECT =
-    "id,tanggal,total,metode_bayar,catatan,created_at,customers(nama),profiles!sales_created_by_fkey(nama),sale_items(count)"
-
   const load = useCallback(async () => {
     setLoading(true)
     try {
       const [list, totals] = await Promise.all([
-        build(SELECT, { count: "exact" })
+        build(
+          "id,tanggal,total,metode_bayar,catatan,created_at,customers(nama),profiles!sales_created_by_fkey(nama),sale_items(count)",
+          { count: "exact" },
+        )
           .order("tanggal", { ascending: false })
           .order("created_at", { ascending: false })
           .range(page * PAGE, page * PAGE + PAGE - 1),
@@ -226,10 +191,7 @@ export default function PenjualanPage() {
       if (list.error) throw list.error
       setRows(list.data)
       setCount(list.count ?? 0)
-      setSummary({
-        total: totals.reduce((s, r) => s + Number(r.total || 0), 0),
-        trx: totals.length,
-      })
+      setSummary({ total: totals.reduce((s, r) => s + Number(r.total || 0), 0), trx: totals.length })
     } catch (e) {
       toast.error(errMsg(e))
     } finally {
@@ -241,98 +203,6 @@ export default function PenjualanPage() {
     load()
   }, [load])
   useEffect(() => setPage(0), [from, to, metode, dq])
-
-  const periode = `${tanggal(from)} – ${tanggal(to)}`
-
-  async function doExport(kind) {
-    setExporting(true)
-    try {
-      const all = await fetchAll(() =>
-        build(
-          "id,tanggal,total,metode_bayar,catatan,customers(nama),profiles!sales_created_by_fkey(nama),sale_items(nama_produk,qty,harga_satuan,subtotal)",
-        )
-          .order("tanggal")
-          .order("id"),
-      )
-      const stamp = `${from}_${to}`
-      if (kind === "xlsx") {
-        await exportExcel(`penjualan-${stamp}.xlsx`, [
-          {
-            name: "Transaksi",
-            columns: [
-              { header: "No. Nota", key: "nota", width: 16 },
-              { header: "Tanggal", key: "tanggal", width: 12, numFmt: "dd/mm/yyyy" },
-              { header: "Pelanggan", key: "pelanggan", width: 28 },
-              { header: "Metode bayar", key: "metode", width: 14 },
-              { header: "Jumlah item", key: "item", width: 12 },
-              { header: "Total", key: "total", width: 16, numFmt: "#,##0" },
-              { header: "Kasir", key: "kasir", width: 18 },
-              { header: "Catatan", key: "catatan", width: 30 },
-            ],
-            rows: all.map((s) => ({
-              nota: noNota(s.id),
-              tanggal: new Date(`${s.tanggal}T00:00:00Z`),
-              pelanggan: s.customers?.nama ?? "Umum",
-              metode: s.metode_bayar ?? "",
-              item: s.sale_items.length,
-              total: Number(s.total),
-              kasir: s.profiles?.nama ?? "",
-              catatan: s.catatan ?? "",
-            })),
-          },
-          {
-            name: "Detail item",
-            columns: [
-              { header: "No. Nota", key: "nota", width: 16 },
-              { header: "Tanggal", key: "tanggal", width: 12, numFmt: "dd/mm/yyyy" },
-              { header: "Produk", key: "produk", width: 50 },
-              { header: "Qty", key: "qty", width: 8 },
-              { header: "Harga satuan", key: "harga", width: 16, numFmt: "#,##0" },
-              { header: "Subtotal", key: "subtotal", width: 16, numFmt: "#,##0" },
-            ],
-            rows: all.flatMap((s) =>
-              s.sale_items.map((i) => ({
-                nota: noNota(s.id),
-                tanggal: new Date(`${s.tanggal}T00:00:00Z`),
-                produk: i.nama_produk,
-                qty: Number(i.qty),
-                harga: Number(i.harga_satuan),
-                subtotal: Number(i.subtotal),
-              })),
-            ),
-          },
-        ])
-      } else {
-        const total = all.reduce((s, r) => s + Number(r.total), 0)
-        await exportPdf({
-          filename: `laporan-penjualan-${stamp}.pdf`,
-          title: "Laporan Penjualan",
-          subtitle: `Periode ${periode} · ${all.length} transaksi`,
-          columns: [
-            { header: "Tanggal", dataKey: "tanggal" },
-            { header: "No. Nota", dataKey: "nota" },
-            { header: "Pelanggan", dataKey: "pelanggan" },
-            { header: "Bayar", dataKey: "metode" },
-            { header: "Item", dataKey: "item", align: "right" },
-            { header: "Total", dataKey: "total", align: "right" },
-          ],
-          rows: all.map((s) => ({
-            tanggal: tanggal(s.tanggal),
-            nota: noNota(s.id),
-            pelanggan: s.customers?.nama ?? "Umum",
-            metode: s.metode_bayar ?? "-",
-            item: s.sale_items.length,
-            total: rupiah(s.total),
-          })),
-          foot: { tanggal: "TOTAL", nota: "", pelanggan: "", metode: "", item: "", total: rupiah(total) },
-        })
-      }
-    } catch (e) {
-      toast.error(errMsg(e))
-    } finally {
-      setExporting(false)
-    }
-  }
 
   return (
     <>
@@ -365,11 +235,7 @@ export default function PenjualanPage() {
               </TableRow>
             ) : (
               rows.map((s) => (
-                <TableRow
-                  key={s.id}
-                  className={`cursor-pointer ${loading ? "opacity-60" : ""}`}
-                  onClick={() => setDetail(s)}
-                >
+                <TableRow key={s.id} className={`cursor-pointer ${loading ? "opacity-60" : ""}`} onClick={() => setDetail(s)}>
                   <TableCell className="whitespace-nowrap">{tanggal(s.tanggal)}</TableCell>
                   <TableCell>
                     <p className="font-semibold">{s.customers?.nama || "Umum"}</p>
@@ -378,9 +244,7 @@ export default function PenjualanPage() {
                   <TableCell className="hidden md:table-cell">
                     {s.metode_bayar ? <Badge variant="secondary">{s.metode_bayar}</Badge> : "-"}
                   </TableCell>
-                  <TableCell className="hidden sm:table-cell text-right tabular">
-                    {s.sale_items?.[0]?.count ?? 0}
-                  </TableCell>
+                  <TableCell className="hidden sm:table-cell text-right tabular">{s.sale_items?.[0]?.count ?? 0}</TableCell>
                   <TableCell className="text-right font-bold whitespace-nowrap tabular">{rupiah(s.total)}</TableCell>
                   <TableCell>
                     <Button variant="ghost" size="icon-sm" aria-label="Detail">
@@ -396,7 +260,7 @@ export default function PenjualanPage() {
       </Card>
 
       <details className="mt-4 text-sm">
-        <summary className="cursor-pointer font-semibold text-muted-foreground">Filter dan ekspor</summary>
+        <summary className="cursor-pointer font-semibold text-muted-foreground">Filter</summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Dari">
             <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
@@ -419,19 +283,11 @@ export default function PenjualanPage() {
             </div>
           </Field>
         </div>
-        <div className="mt-3 flex gap-2">
-          <Button variant="outline" onClick={() => doExport("xlsx")} disabled={exporting}>
-            {exporting ? <Spinner /> : <FileSpreadsheet />} Excel
-          </Button>
-          <Button variant="outline" onClick={() => doExport("pdf")} disabled={exporting}>
-            <FileDown /> Laporan PDF
-          </Button>
-        </div>
       </details>
 
       <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2 border-t pt-3">
         <p className="text-sm text-muted-foreground">
-          {periode} · {summary.trx.toLocaleString("id-ID")} transaksi
+          {tanggal(from)} – {tanggal(to)} · {summary.trx.toLocaleString("id-ID")} transaksi
         </p>
         <p className="text-lg font-extrabold tabular">{rupiah(summary.total)}</p>
       </div>
