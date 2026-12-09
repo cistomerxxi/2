@@ -78,6 +78,14 @@ export default function CatatPenjualanPage() {
     [cart],
   )
 
+  /** Tombol +: gulir ke kolom cari di atas lalu langsung aktifkan untuk mengetik */
+  function keCari() {
+    const el = searchRef.current
+    if (!el) return
+    el.scrollIntoView({ behavior: "smooth", block: "center" })
+    el.focus({ preventScroll: true })
+  }
+
   function addProduct(p) {
     setLastSale(null)
     setCart((c) =>
@@ -195,7 +203,14 @@ export default function CatatPenjualanPage() {
               <ShoppingBasket className="size-6" />
             </div>
             <p className="mt-3 font-bold">Belum ada produk</p>
-            <p className="mt-1 text-sm text-muted-foreground">Cari dan pilih produk untuk mulai mencatat penjualan.</p>
+            <button
+              type="button"
+              onClick={keCari}
+              aria-label="Cari dan tambah produk"
+              className="mt-4 grid size-16 cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 transition-transform active:scale-95"
+            >
+              <Plus className="size-8" strokeWidth={2.5} />
+            </button>
           </div>
         ) : (
           <div className="divide-y border-t">
