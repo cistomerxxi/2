@@ -1,20 +1,11 @@
 import { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
-import {
-  FileDown,
-  FileSpreadsheet,
-  FileUp,
-  Package,
-  Pencil,
-  Plus,
-  Search,
-  Trash2,
-} from "lucide-react"
-import { fetchAll, supabase } from "@/lib/supabase"
+import { FileSpreadsheet, FileUp, Package, Pencil, Plus, Search, Trash2 } from "lucide-react"
+import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/hooks/use-auth"
 import { useDebounce } from "@/hooks/use-debounce"
-import { exportExcel, exportPdf, readExcel } from "@/lib/export"
-import { errMsg, isoDate, parseAngka, rupiah } from "@/lib/utils"
+import { exportExcel, readExcel } from "@/lib/export"
+import { errMsg, parseAngka, rupiah } from "@/lib/utils"
 import { ConfirmDialog, EmptyState, PageHeader, Pagination, Spinner } from "@/components/common"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -22,22 +13,8 @@ import { Badge } from "@/components/ui/badge"
 import { Input, NativeSelect } from "@/components/ui/input"
 import { Field } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 
 const PAGE = 25
 
@@ -102,14 +79,7 @@ function ProductForm({ open, onOpenChange, product, onSaved }) {
             </Field>
           </div>
           <Field label="Harga jual (Rp)" htmlFor="p-harga">
-            <Input
-              id="p-harga"
-              inputMode="numeric"
-              value={form.harga}
-              onChange={set("harga")}
-              className="tabular"
-              required
-            />
+            <Input id="p-harga" inputMode="numeric" value={form.harga} onChange={set("harga")} className="tabular" required />
           </Field>
           <label className="flex items-center gap-3 text-sm font-medium">
             <Switch checked={form.aktif} onCheckedChange={(v) => setForm((f) => ({ ...f, aktif: v }))} />
@@ -179,9 +149,7 @@ function ImportDialog({ open, onOpenChange, onDone }) {
     setBusy(true)
     try {
       for (let i = 0; i < parsed.valid.length; i += CHUNK) {
-        const { data, error } = await supabase.rpc("import_products", {
-          p_rows: parsed.valid.slice(i, i + CHUNK),
-        })
+        const { data, error } = await supabase.rpc("import_products", { p_rows: parsed.valid.slice(i, i + CHUNK) })
         if (error) throw error
         baru += data?.baru ?? 0
         diperbarui += data?.diperbarui ?? 0
@@ -220,8 +188,8 @@ function ImportDialog({ open, onOpenChange, onDone }) {
         <DialogHeader>
           <DialogTitle>Impor produk dari Excel</DialogTitle>
           <DialogDescription>
-            Kolom wajib: <b>nama</b>, <b>harga</b>; opsional <b>brand</b>. Produk dengan nama + brand
-            yang sama akan diperbarui harganya.
+            Kolom wajib: <b>nama</b>, <b>harga</b>; opsional <b>brand</b>. Produk dengan nama + brand yang sama akan
+            diperbarui harganya.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
@@ -233,8 +201,7 @@ function ImportDialog({ open, onOpenChange, onDone }) {
             <div className="rounded-lg border bg-muted/40 p-3 text-sm">
               <p className="font-semibold">{parsed.name}</p>
               <p className="mt-1">
-                <span className="font-bold text-emerald-700">{parsed.valid.length}</span> baris siap
-                diimpor
+                <span className="font-bold text-emerald-700">{parsed.valid.length}</span> baris siap diimpor
                 {parsed.errors.length > 0 && (
                   <>
                     , <span className="font-bold text-destructive">{parsed.errors.length}</span> dilewati
@@ -278,7 +245,6 @@ export default function ProdukPage() {
   const [rows, setRows] = useState([])
   const [count, setCount] = useState(0)
   const [loading, setLoading] = useState(true)
-  const [exporting, setExporting] = useState(false)
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [importOpen, setImportOpen] = useState(false)
@@ -341,63 +307,9 @@ export default function ProdukPage() {
     load()
   }
 
-  async function getAll() {
-    return fetchAll(() => {
-      let query = supabase.from("products").select("nama,brand,sku,harga,aktif").order("nama")
-      if (status !== "semua") query = query.eq("aktif", status === "aktif")
-      return query
-    })
-  }
-
-  async function doExport(kind) {
-    setExporting(true)
-    try {
-      const all = await getAll()
-      const stamp = isoDate()
-      if (kind === "xlsx") {
-        await exportExcel(`produk-${stamp}.xlsx`, [
-          {
-            name: "Produk",
-            columns: [
-              { header: "nama", key: "nama", width: 55 },
-              { header: "brand", key: "brand", width: 20 },
-              { header: "sku", key: "sku", width: 18 },
-              { header: "harga", key: "harga", width: 16, numFmt: "#,##0" },
-              { header: "aktif", key: "aktif", width: 8 },
-            ],
-            rows: all.map((p) => ({ ...p, harga: Number(p.harga), aktif: p.aktif ? "Ya" : "Tidak" })),
-          },
-        ])
-      } else {
-        await exportPdf({
-          filename: `produk-${stamp}.pdf`,
-          title: "Daftar Produk",
-          subtitle: `${all.length.toLocaleString("id-ID")} produk`,
-          columns: [
-            { header: "No", dataKey: "no", align: "right" },
-            { header: "Nama produk", dataKey: "nama" },
-            { header: "Brand", dataKey: "brand" },
-            { header: "Harga", dataKey: "harga", align: "right" },
-          ],
-          rows: all.map((p, i) => ({ no: i + 1, nama: p.nama, brand: p.brand ?? "", harga: rupiah(p.harga) })),
-        })
-      }
-    } catch (e) {
-      toast.error(errMsg(e))
-    } finally {
-      setExporting(false)
-    }
-  }
-
   return (
     <>
-      <PageHeader title="Produk" description="Katalog produk dari tabel products di Supabase.">
-        <Button variant="outline" onClick={() => doExport("xlsx")} disabled={exporting}>
-          {exporting ? <Spinner /> : <FileSpreadsheet />} Excel
-        </Button>
-        <Button variant="outline" onClick={() => doExport("pdf")} disabled={exporting}>
-          <FileDown /> PDF
-        </Button>
+      <PageHeader title="Produk">
         {isAdmin && (
           <>
             <Button variant="outline" onClick={() => setImportOpen(true)}>
@@ -419,12 +331,7 @@ export default function ProdukPage() {
         <div className="flex flex-col gap-3 border-b p-4 sm:flex-row">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Cari nama, brand, atau kode…"
-              className="pl-9"
-            />
+            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama, brand, atau kode…" className="pl-9" />
           </div>
           <NativeSelect value={status} onChange={(e) => setStatus(e.target.value)} className="sm:w-44">
             <option value="semua">Semua status</option>
@@ -475,15 +382,9 @@ export default function ProdukPage() {
                   <TableCell className="text-right font-bold whitespace-nowrap tabular">{rupiah(p.harga)}</TableCell>
                   <TableCell>
                     {isAdmin ? (
-                      <Switch
-                        checked={p.aktif}
-                        onCheckedChange={(v) => toggleAktif(p, v)}
-                        aria-label="Aktif"
-                      />
+                      <Switch checked={p.aktif} onCheckedChange={(v) => toggleAktif(p, v)} aria-label="Aktif" />
                     ) : (
-                      <Badge variant={p.aktif ? "success" : "secondary"}>
-                        {p.aktif ? "Aktif" : "Nonaktif"}
-                      </Badge>
+                      <Badge variant={p.aktif ? "success" : "secondary"}>{p.aktif ? "Aktif" : "Nonaktif"}</Badge>
                     )}
                   </TableCell>
                   {isAdmin && (

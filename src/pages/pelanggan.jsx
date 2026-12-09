@@ -1,31 +1,17 @@
 import { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
-import { FileSpreadsheet, Pencil, Plus, Search, Trash2, Users } from "lucide-react"
-import { fetchAll, supabase } from "@/lib/supabase"
+import { Pencil, Plus, Search, Trash2, Users } from "lucide-react"
+import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/hooks/use-auth"
 import { useDebounce } from "@/hooks/use-debounce"
-import { exportExcel } from "@/lib/export"
-import { errMsg, isoDate, rupiah, tanggal } from "@/lib/utils"
+import { errMsg, rupiah, tanggal } from "@/lib/utils"
 import { ConfirmDialog, EmptyState, PageHeader, Pagination, Spinner } from "@/components/common"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Field } from "@/components/ui/label"
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 
 const PAGE = 20
 
@@ -66,7 +52,7 @@ function CustomerForm({ open, onOpenChange, customer, onSaved }) {
           <Field label="Nama" htmlFor="c-nama">
             <Input id="c-nama" value={nama} onChange={(e) => setNama(e.target.value)} autoFocus required />
           </Field>
-          <Field label="Kontak" htmlFor="c-kontak" hint="No. HP, email, atau alamat">
+          <Field label="Kontak" htmlFor="c-kontak">
             <Input id="c-kontak" value={kontak} onChange={(e) => setKontak(e.target.value)} />
           </Field>
           <DialogFooter>
@@ -126,37 +112,9 @@ export default function PelangganPage() {
     load()
   }
 
-  async function exportXlsx() {
-    try {
-      const all = await fetchAll(() => supabase.from("customer_stats").select("*").order("nama"))
-      await exportExcel(`pelanggan-${isoDate()}.xlsx`, [
-        {
-          name: "Pelanggan",
-          columns: [
-            { header: "Nama", key: "nama", width: 30 },
-            { header: "Kontak", key: "kontak", width: 24 },
-            { header: "Jumlah transaksi", key: "jumlah_transaksi", width: 16 },
-            { header: "Total belanja", key: "total_belanja", width: 18, numFmt: "#,##0" },
-            { header: "Terakhir beli", key: "terakhir_beli", width: 14 },
-          ],
-          rows: all.map((c) => ({
-            ...c,
-            total_belanja: Number(c.total_belanja),
-            terakhir_beli: c.terakhir_beli ? tanggal(c.terakhir_beli) : "",
-          })),
-        },
-      ])
-    } catch (e) {
-      toast.error(errMsg(e))
-    }
-  }
-
   return (
     <>
-      <PageHeader title="Pelanggan" description="Diurutkan dari total belanja terbesar.">
-        <Button variant="outline" onClick={exportXlsx}>
-          <FileSpreadsheet /> Excel
-        </Button>
+      <PageHeader title="Pelanggan">
         <Button
           onClick={() => {
             setEditing(null)
@@ -195,9 +153,7 @@ export default function PelangganPage() {
             ) : rows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6}>
-                  <EmptyState icon={Users} title="Belum ada pelanggan">
-                    Pelanggan otomatis tercatat saat namanya diisi di halaman Kasir.
-                  </EmptyState>
+                  <EmptyState icon={Users} title="Belum ada pelanggan" />
                 </TableCell>
               </TableRow>
             ) : (
