@@ -41,7 +41,7 @@ export function DialogContent({ className, children, showClose = true, ...props 
   )
 }
 
-/** Panel geser dari kiri (dipakai untuk menu mobile) */
+/** Panel geser dari kiri */
 export function SheetContent({ className, children, ...props }) {
   return (
     <DialogPrimitive.Portal>
@@ -49,6 +49,24 @@ export function SheetContent({ className, children, ...props }) {
       <DialogPrimitive.Content
         className={cn(
           "fixed inset-y-0 left-0 z-50 flex h-full w-72 max-w-[85vw] flex-col shadow-xl data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left data-[state=open]:animate-in data-[state=open]:slide-in-from-left",
+          className,
+        )}
+        {...props}
+      >
+        {children}
+      </DialogPrimitive.Content>
+    </DialogPrimitive.Portal>
+  )
+}
+
+/** Panel geser dari bawah (menu "Lainnya" di HP) */
+export function BottomSheetContent({ className, children, ...props }) {
+  return (
+    <DialogPrimitive.Portal>
+      <DialogOverlay />
+      <DialogPrimitive.Content
+        className={cn(
+          "fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[85dvh] w-full max-w-xl flex-col rounded-t-2xl border-t bg-card pb-[env(safe-area-inset-bottom)] shadow-xl data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom",
           className,
         )}
         {...props}
