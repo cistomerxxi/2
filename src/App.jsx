@@ -7,7 +7,6 @@ import { Spinner } from "@/components/common"
 import { Button } from "@/components/ui/button"
 import LoginPage from "@/pages/login"
 
-const Dashboard = lazy(() => import("@/pages/dashboard"))
 const Kasir = lazy(() => import("@/pages/kasir"))
 const Penjualan = lazy(() => import("@/pages/penjualan"))
 const Produk = lazy(() => import("@/pages/produk"))
@@ -54,10 +53,9 @@ export default function App() {
         <Routes>
           <Route element={<Layout />}>
             <Route index element={<Kasir />} />
-            <Route path="dashboard" element={<Dashboard />} />
             <Route path="penjualan" element={<Penjualan />} />
             <Route path="produk" element={<Produk />} />
-            <Route path="pelanggan" element={<Pelanggan />} />
+            {isAdmin && <Route path="pelanggan" element={<Pelanggan />} />}
             {isAdmin && <Route path="pengguna" element={<Pengguna />} />}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>

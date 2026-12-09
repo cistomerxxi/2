@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
-import { CheckCircle2, Copy, MessageCircle, Minus, Plus, Printer, X } from "lucide-react"
+import { CheckCircle2, Copy, MessageCircle, Minus, Plus, X } from "lucide-react"
 import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/hooks/use-auth"
-import { notaPdf } from "@/lib/export"
 import { bagikanNota } from "@/lib/nota-gambar"
 import { errMsg, isoDate, noNota, rupiah } from "@/lib/utils"
 import { ProductPicker } from "@/components/product-picker"
@@ -153,9 +152,6 @@ export default function CatatPenjualanPage() {
             </Button>
             <Button variant="outline" onClick={() => salin(teksWa(lastSale))}>
               <Copy /> Salin
-            </Button>
-            <Button variant="outline" onClick={() => notaPdf(lastSale)}>
-              <Printer /> Nota
             </Button>
           </div>
         </Card>

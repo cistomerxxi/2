@@ -1,15 +1,6 @@
 import { useState } from "react"
 import { NavLink, Outlet } from "react-router"
-import {
-  LayoutDashboard,
-  LogOut,
-  Menu,
-  Package,
-  ReceiptText,
-  ShieldCheck,
-  ShoppingCart,
-  Users,
-} from "lucide-react"
+import { LogOut, Menu, Package, ReceiptText, ShieldCheck, ShoppingCart, Users } from "lucide-react"
 import { useAuth } from "@/hooks/use-auth"
 import { APP_NAME } from "@/lib/supabase"
 import { Dialog, DialogTitle, SheetContent } from "@/components/ui/dialog"
@@ -18,10 +9,9 @@ import { cn } from "@/lib/utils"
 
 const NAV = [
   { to: "/", label: "Catat Penjualan", icon: ShoppingCart, end: true },
-  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/penjualan", label: "Penjualan", icon: ReceiptText },
   { to: "/produk", label: "Produk", icon: Package },
-  { to: "/pelanggan", label: "Pelanggan", icon: Users },
+  { to: "/pelanggan", label: "Pelanggan", icon: Users, admin: true },
   { to: "/pengguna", label: "Pengguna", icon: ShieldCheck, admin: true },
 ]
 
