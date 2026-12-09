@@ -8,7 +8,7 @@ import { exportExcel, exportPdf } from "@/lib/export"
 import { METODE_BAYAR, angka, errMsg, isoDate, noNota, rupiah, tanggal, tanggalWaktu } from "@/lib/utils"
 import { ConfirmDialog, EmptyState, PageHeader, Pagination, Spinner } from "@/components/common"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
+import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Input, NativeSelect } from "@/components/ui/input"
 import { Field } from "@/components/ui/label"
@@ -336,54 +336,9 @@ export default function PenjualanPage() {
 
   return (
     <>
-      <PageHeader title="Penjualan" description="Riwayat transaksi dan laporan.">
-        <Button variant="outline" onClick={() => doExport("xlsx")} disabled={exporting}>
-          {exporting ? <Spinner /> : <FileSpreadsheet />} Excel
-        </Button>
-        <Button variant="outline" onClick={() => doExport("pdf")} disabled={exporting}>
-          <FileDown /> Laporan PDF
-        </Button>
-      </PageHeader>
+      <PageHeader title="Penjualan" />
 
-      <div className="mb-4 grid gap-4 sm:grid-cols-2">
-        <Card>
-          <CardContent className="py-4">
-            <p className="text-sm text-muted-foreground">Total omzet periode ini</p>
-            <p className="text-2xl font-extrabold tabular">{rupiah(summary.total)}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="py-4">
-            <p className="text-sm text-muted-foreground">Jumlah transaksi</p>
-            <p className="text-2xl font-extrabold tabular">{summary.trx.toLocaleString("id-ID")}</p>
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card className="overflow-hidden">
-        <div className="grid gap-3 border-b p-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Dari">
-            <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-          </Field>
-          <Field label="Sampai">
-            <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-          </Field>
-          <Field label="Metode bayar">
-            <NativeSelect value={metode} onChange={(e) => setMetode(e.target.value)}>
-              <option value="">Semua</option>
-              {METODE_BAYAR.map((m) => (
-                <option key={m}>{m}</option>
-              ))}
-            </NativeSelect>
-          </Field>
-          <Field label="Pelanggan">
-            <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nama pelanggan" className="pl-9" />
-            </div>
-          </Field>
-        </div>
-
+      <Card className="overflow-hidden py-0">
         <Table>
           <TableHeader>
             <TableRow>
@@ -439,6 +394,47 @@ export default function PenjualanPage() {
         </Table>
         <Pagination page={page} pageSize={PAGE} total={count} onPage={setPage} />
       </Card>
+
+      <details className="mt-4 text-sm">
+        <summary className="cursor-pointer font-semibold text-muted-foreground">Filter dan ekspor</summary>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="Dari">
+            <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+          </Field>
+          <Field label="Sampai">
+            <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+          </Field>
+          <Field label="Metode bayar">
+            <NativeSelect value={metode} onChange={(e) => setMetode(e.target.value)}>
+              <option value="">Semua</option>
+              {METODE_BAYAR.map((m) => (
+                <option key={m}>{m}</option>
+              ))}
+            </NativeSelect>
+          </Field>
+          <Field label="Pelanggan">
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nama pelanggan" className="pl-9" />
+            </div>
+          </Field>
+        </div>
+        <div className="mt-3 flex gap-2">
+          <Button variant="outline" onClick={() => doExport("xlsx")} disabled={exporting}>
+            {exporting ? <Spinner /> : <FileSpreadsheet />} Excel
+          </Button>
+          <Button variant="outline" onClick={() => doExport("pdf")} disabled={exporting}>
+            <FileDown /> Laporan PDF
+          </Button>
+        </div>
+      </details>
+
+      <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2 border-t pt-3">
+        <p className="text-sm text-muted-foreground">
+          {periode} · {summary.trx.toLocaleString("id-ID")} transaksi
+        </p>
+        <p className="text-lg font-extrabold tabular">{rupiah(summary.total)}</p>
+      </div>
 
       <DetailDialog sale={detail} onOpenChange={(v) => !v && setDetail(null)} onDeleted={load} />
     </>
