@@ -40,7 +40,7 @@ export default function CatatPenjualanPage() {
   const [editHarga, setEditHarga] = useState(null)
   const [tanggal, setTanggal] = useState(isoDate())
   const [catatan, setCatatan] = useState("")
-  const [bayar, setBayar] = useState("")
+  const [bukaCatatan, setBukaCatatan] = useState(false)
   const [saving, setSaving] = useState(false)
   const [lastSale, setLastSale] = useState(null)
 
@@ -77,6 +77,7 @@ export default function CatatPenjualanPage() {
       qty: Number(i.qty),
       harga_satuan: Number(i.harga_satuan),
     }))
+    if (!tanggal) return toast.error("Tanggal wajib diisi")
     if (items.some((i) => !i.nama_produk)) return toast.error("Nama item manual wajib diisi")
     if (items.some((i) => !(i.qty > 0))) return toast.error("Qty harus lebih dari 0")
 
@@ -109,7 +110,7 @@ export default function CatatPenjualanPage() {
     }
     setCart([])
     setCatatan("")
-    setBayar("")
+    setBukaCatatan(false)
   }
 
   return (
@@ -131,6 +132,10 @@ export default function CatatPenjualanPage() {
             <MessageCircle /> WhatsApp
           </Button>
         </Card>
+      )}
+
+      {cart.length > 0 && (
+        <Input type="date" aria-label="Tanggal nota" value={tanggal} onChange={(e) => setTanggal(e.target.value)} className="h-9 w-auto" />
       )}
 
       {cart.length > 0 && (
@@ -202,19 +207,14 @@ export default function CatatPenjualanPage() {
         </Card>
       )}
 
-      <details className="text-sm">
-        <summary className="cursor-pointer font-semibold text-muted-foreground">Lainnya (tanggal, uang diterima, catatan)</summary>
-        <div className="mt-2 space-y-2">
-          <Input type="date" aria-label="Tanggal" value={tanggal} onChange={(e) => setTanggal(e.target.value)} />
-          <Input inputMode="numeric" placeholder="Uang diterima" value={ribuan(bayar)} onChange={(e) => setBayar(digit(e.target.value))} />
-          {bayar !== "" && (
-            <p className="font-semibold">
-              {bayar - total < 0 ? "Kurang" : "Kembalian"} {rupiah(Math.abs(bayar - total))}
-            </p>
-          )}
-          <Input placeholder="Catatan" value={catatan} onChange={(e) => setCatatan(e.target.value)} />
-        </div>
-      </details>
+      {cart.length > 0 &&
+        (bukaCatatan ? (
+          <Input autoFocus placeholder="Catatan" value={catatan} onChange={(e) => setCatatan(e.target.value)} />
+        ) : (
+          <button type="button" onClick={() => setBukaCatatan(true)} className="cursor-pointer text-sm text-blue-700 underline underline-offset-2">
+            + Tambah catatan
+          </button>
+        ))}
 
       <div className="flex items-center justify-between border-t pt-3">
         <p className="text-sm text-muted-foreground">
