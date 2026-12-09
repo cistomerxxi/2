@@ -105,7 +105,7 @@ export function ProductPicker({ onSelect, autoFocus, inputRef: externalRef, dala
           role="listbox"
         >
           {items.length === 0 && !loading && dq && (
-            <p className="px-3 py-6 text-center text-sm text-muted-foreground">
+            <p className="px-3 py-6 text-center text-xs text-muted-foreground">
               Produk “{dq}” tidak ditemukan
             </p>
           )}
@@ -122,21 +122,21 @@ export function ProductPicker({ onSelect, autoFocus, inputRef: externalRef, dala
                 onMouseEnter={() => setActive(i)}
                 onClick={() => pick(p)}
                 className={cn(
-                  "flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left",
+                  "flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2 text-left",
                   i === active && "bg-accent",
                 )}
               >
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-semibold">{p.nama}</span>
-                  <span className="block truncate text-xs text-muted-foreground">
+                  <span className="line-clamp-2 block text-xs leading-snug font-semibold">{p.nama}</span>
+                  <span className="mt-0.5 block truncate text-xs text-muted-foreground">
                     {p.brand || "Tanpa brand"}
                     {p.sku ? ` · ${p.sku}` : ""}
                   </span>
                 </span>
                 <span className="shrink-0 text-right">
-                  <span className="block text-sm font-bold tabular">{rupiah(p.harga)}</span>
+                  <span className="block text-xs font-bold tabular">{rupiah(p.harga)}</span>
                   {n > 0 && (
-                    <span className="mt-0.5 inline-block rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground">
+                    <span className="mt-0.5 inline-block rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-primary-foreground">
                       Di keranjang ×{n}
                     </span>
                   )}
