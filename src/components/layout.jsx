@@ -1,43 +1,41 @@
 import { useState } from "react"
 import { NavLink, Outlet, useLocation } from "react-router"
-import { ChevronRight, Ellipsis, LogOut, Package, ReceiptText, ShieldCheck, ShoppingCart, Users } from "lucide-react"
+import { LogOut, Menu, Package, ReceiptText, ShieldCheck, ShoppingCart, Users } from "lucide-react"
 import { useAuth } from "@/hooks/use-auth"
 import { APP_NAME } from "@/lib/supabase"
-import { BottomSheetContent, Dialog, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogTitle, SheetContent } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
-import { PasangAplikasi } from "@/components/pasang-aplikasi"
 import { cn } from "@/lib/utils"
 
 const NAV = [
-  { to: "/", label: "Catat Penjualan", short: "Catat", icon: ShoppingCart, end: true },
-  { to: "/penjualan", label: "Penjualan", short: "Penjualan", icon: ReceiptText },
-  { to: "/produk", label: "Produk", short: "Produk", icon: Package },
-  { to: "/pelanggan", label: "Pelanggan", short: "Pelanggan", icon: Users, admin: true },
-  { to: "/pengguna", label: "Pengguna", short: "Pengguna", icon: ShieldCheck, admin: true },
+  { to: "/", label: "Catat Penjualan", icon: ShoppingCart, end: true },
+  { to: "/penjualan", label: "Penjualan", icon: ReceiptText },
+  { to: "/produk", label: "Produk", icon: Package },
+  { to: "/pelanggan", label: "Pelanggan", icon: Users, admin: true },
+  { to: "/pengguna", label: "Pengguna", icon: ShieldCheck, admin: true },
 ]
 
-const TABS = NAV.filter((n) => !n.admin)
-const EXTRA = NAV.filter((n) => n.admin)
+// halaman yang animasinya dimatikan agar ringan
+const TANPA_ANIMASI = ["/penjualan"]
 
-function Logo({ compact }) {
+function Logo() {
   return (
     <div className="flex items-center gap-2.5">
-      <div className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground">
-        <ShoppingCart className="size-[18px]" strokeWidth={2.25} />
+      <div className="grid size-9 place-items-center rounded-lg bg-sidebar-primary text-sidebar">
+        <ShoppingCart className="size-5" strokeWidth={2.5} />
       </div>
       <div className="leading-tight">
-        <p className="text-sm font-bold">{APP_NAME}</p>
-        {!compact && <p className="text-[11px] text-muted-foreground">Kasir & manajemen toko</p>}
+        <p className="text-sm font-extrabold text-white">{APP_NAME}</p>
+        <p className="text-[11px] text-sidebar-foreground/70">Kasir & manajemen toko</p>
       </div>
     </div>
   )
 }
 
-/** Menu samping untuk layar lebar (desktop) */
-function SideNav() {
+function SidebarBody({ onNavigate }) {
   const { profile, isAdmin, signOut } = useAuth()
   return (
-    <div className="flex h-full flex-col border-r bg-card">
+    <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
       <div className="px-5 py-5">
         <Logo />
       </div>
@@ -47,12 +45,13 @@ function SideNav() {
             key={to}
             to={to}
             end={end}
+            onClick={onNavigate}
             className={({ isActive }) =>
               cn(
-                "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors",
+                "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors",
                 isActive
-                  ? "bg-accent text-accent-foreground"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  ? "bg-sidebar-accent text-white shadow-inner [&>svg]:text-sidebar-primary"
+                  : "hover:bg-sidebar-accent/60 hover:text-white",
               )
             }
           >
@@ -61,13 +60,13 @@ function SideNav() {
           </NavLink>
         ))}
       </nav>
-      <div className="m-3 rounded-xl bg-muted p-3">
-        <p className="truncate text-sm font-bold">{profile?.nama || "Pengguna"}</p>
-        <p className="text-xs capitalize text-muted-foreground">{profile?.role}</p>
+      <div className="m-3 rounded-lg bg-sidebar-accent/60 p-3">
+        <p className="truncate text-sm font-bold text-white">{profile?.nama || "Pengguna"}</p>
+        <p className="text-xs capitalize text-sidebar-foreground/70">{profile?.role}</p>
         <Button
           variant="ghost"
           size="sm"
-          className="mt-2 w-full justify-start px-2 text-muted-foreground"
+          className="mt-2 w-full justify-start px-2 text-sidebar-foreground hover:bg-sidebar hover:text-white"
           onClick={signOut}
         >
           <LogOut /> Keluar
@@ -77,111 +76,42 @@ function SideNav() {
   )
 }
 
-/** Kartu menu tab membulat yang mengambang di bawah layar (HP) */
-function TabBar({ onMore, moreActive }) {
-  const base =
-    "flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-semibold transition-colors"
-  const on = "bg-accent text-accent-foreground"
-  const off = "text-muted-foreground"
-  return (
-    <nav
-      aria-label="Menu utama"
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] lg:hidden"
-    >
-      <div className="pointer-events-auto mx-auto grid max-w-sm grid-cols-4 gap-1 rounded-3xl border bg-card/95 p-1.5 shadow-lg backdrop-blur">
-        {TABS.map(({ to, short, icon: Icon, end }) => (
-          <NavLink key={to} to={to} end={end} className={({ isActive }) => cn(base, isActive ? on : off)}>
-            {({ isActive }) => (
-              <>
-                <Icon className="size-5" strokeWidth={isActive ? 2.4 : 1.8} />
-                {short}
-              </>
-            )}
-          </NavLink>
-        ))}
-        <button type="button" onClick={onMore} className={cn(base, "cursor-pointer", moreActive ? on : off)}>
-          <Ellipsis className="size-5" strokeWidth={moreActive ? 2.4 : 1.8} />
-          Lainnya
-        </button>
-      </div>
-    </nav>
-  )
-}
-
-/** Panel dari bawah: profil, menu admin, keluar */
-function MoreSheet({ open, onOpenChange }) {
-  const { profile, isAdmin, signOut } = useAuth()
-  const initial = (profile?.nama || "P").trim().charAt(0).toUpperCase()
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <BottomSheetContent aria-describedby={undefined}>
-        <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-border" />
-        <div className="flex items-center gap-3 px-5 pt-4 pb-3">
-          <div className="grid size-11 shrink-0 place-items-center rounded-full bg-accent text-base font-bold text-accent-foreground">
-            {initial}
-          </div>
-          <div className="min-w-0">
-            <DialogTitle className="truncate text-base">{profile?.nama || "Pengguna"}</DialogTitle>
-            <p className="mt-1 text-xs capitalize text-muted-foreground">{profile?.role}</p>
-          </div>
-        </div>
-        <div className="space-y-1 overflow-y-auto px-3 pb-3">
-          {isAdmin &&
-            EXTRA.map(({ to, label, icon: Icon }) => (
-              <NavLink
-                key={to}
-                to={to}
-                onClick={() => onOpenChange(false)}
-                className={({ isActive }) =>
-                  cn(
-                    "flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors",
-                    isActive ? "bg-accent text-accent-foreground" : "hover:bg-muted",
-                  )
-                }
-              >
-                <Icon className="size-[18px] text-muted-foreground" />
-                <span className="flex-1">{label}</span>
-                <ChevronRight className="size-4 text-muted-foreground" />
-              </NavLink>
-            ))}
-          <button
-            type="button"
-            onClick={signOut}
-            className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-xl px-3 text-sm font-semibold text-destructive transition-colors hover:bg-muted"
-          >
-            <LogOut className="size-[18px]" />
-            Keluar
-          </button>
-        </div>
-      </BottomSheetContent>
-    </Dialog>
-  )
-}
-
 export function Layout() {
-  const [more, setMore] = useState(false)
+  const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
-  const moreActive = pathname === "/pelanggan" || pathname === "/pengguna"
-
+  const tanpaAnimasi = TANPA_ANIMASI.some((p) => pathname.startsWith(p))
   return (
     <div className="min-h-dvh overflow-x-clip lg:pl-64">
+      {/* mematikan semua animasi dan transisi, termasuk dialog yang tampil di luar halaman */}
+      {tanpaAnimasi && (
+        <style>{`*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}`}</style>
+      )}
       <aside className="fixed inset-y-0 left-0 hidden w-64 lg:block">
-        <SideNav />
+        <SidebarBody />
       </aside>
 
-      <header className="sticky top-0 z-30 border-b bg-background/85 pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden">
-        <div className="mx-auto flex h-14 max-w-xl items-center px-4">
-          <Logo compact />
-        </div>
+      <header className="sticky top-0 z-30 flex items-center gap-3 border-b bg-sidebar px-4 py-3 lg:hidden">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="text-white hover:bg-sidebar-accent hover:text-white"
+          onClick={() => setOpen(true)}
+          aria-label="Buka menu"
+        >
+          <Menu />
+        </Button>
+        <Logo />
       </header>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <SheetContent aria-describedby={undefined}>
+          <DialogTitle className="sr-only">Menu</DialogTitle>
+          <SidebarBody onNavigate={() => setOpen(false)} />
+        </SheetContent>
+      </Dialog>
 
-      <main className="mx-auto w-full max-w-7xl min-w-0 px-4 py-5 pb-36 sm:px-6 lg:px-8 lg:py-8 lg:pb-8">
-        <PasangAplikasi className="mx-auto mb-4 max-w-xl" />
+      <main className="mx-auto w-full max-w-7xl min-w-0 px-4 py-6 pb-24 sm:px-6 lg:px-8 lg:py-8">
         <Outlet />
       </main>
-
-      <TabBar onMore={() => setMore(true)} moreActive={moreActive} />
-      <MoreSheet open={more} onOpenChange={setMore} />
     </div>
   )
 }
