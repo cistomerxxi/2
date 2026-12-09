@@ -215,8 +215,8 @@ export default function CatatPenjualanPage() {
         ) : (
           <div className="divide-y border-t">
             {cart.map((i) => (
-              <div key={i.key} className="space-y-2.5 px-3 py-3">
-                {/* baris 1: nama + brand (maksimal 2 baris teks) */}
+              <div key={i.key} className="space-y-2 px-3 py-2.5">
+                {/* baris 1: nama produk (tanpa brand, maksimal 2 baris) */}
                 <div className="flex items-start gap-2">
                   <div className="min-w-0 flex-1">
                     {i.manual ? (
@@ -224,34 +224,33 @@ export default function CatatPenjualanPage() {
                         value={i.nama_produk}
                         onChange={(e) => update(i.key, { nama_produk: e.target.value })}
                         placeholder="Nama item"
-                        className="h-10 text-base"
+                        className="h-9 text-sm"
                       />
                     ) : (
-                      <p className="line-clamp-2 text-sm leading-snug font-semibold">
-                        {i.nama_produk} <span className="font-normal text-muted-foreground">{i.brand}</span>
-                      </p>
+                      <p className="line-clamp-2 text-xs leading-snug font-semibold">{i.nama_produk}</p>
                     )}
                   </div>
                   <button
                     type="button"
                     aria-label="Hapus item"
-                    className="-mt-1 -mr-2 grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-muted"
+                    className="-mt-1.5 -mr-2 grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-muted"
                     onClick={() => setCart((c) => c.filter((x) => x.key !== i.key))}
                   >
                     <X className="size-4" />
                   </button>
                 </div>
 
-                {/* baris 2: jumlah, harga, dibawa/dikirim */}
-                <div className="flex items-center gap-2">
-                  <div className="flex h-10 shrink-0 items-center rounded-xl border bg-background">
+                {/* baris 2: pcs, harga, dibawa/dikirim */}
+                <div className="flex items-center gap-1.5">
+                  <div className="flex h-9 shrink-0 items-center rounded-xl border bg-background">
+                    <span className="pr-0.5 pl-2.5 text-[11px] text-muted-foreground">pcs</span>
                     <button
                       type="button"
                       aria-label="Kurangi"
-                      className="grid h-10 w-8 cursor-pointer place-items-center"
+                      className="grid h-9 w-7 cursor-pointer place-items-center"
                       onClick={() => update(i.key, { qty: Math.max(1, Number(i.qty) - 1) })}
                     >
-                      <Minus className="size-4" />
+                      <Minus className="size-3.5" />
                     </button>
                     <input
                       inputMode="numeric"
@@ -259,15 +258,15 @@ export default function CatatPenjualanPage() {
                       value={i.qty}
                       onFocus={(e) => e.target.select()}
                       onChange={(e) => update(i.key, { qty: digit(e.target.value) })}
-                      className="w-7 bg-transparent text-center text-base font-semibold outline-none tabular"
+                      className="w-6 bg-transparent text-center text-sm font-semibold outline-none tabular"
                     />
                     <button
                       type="button"
                       aria-label="Tambah"
-                      className="grid h-10 w-8 cursor-pointer place-items-center"
+                      className="grid h-9 w-7 cursor-pointer place-items-center"
                       onClick={() => update(i.key, { qty: Number(i.qty) + 1 })}
                     >
-                      <Plus className="size-4" />
+                      <Plus className="size-3.5" />
                     </button>
                   </div>
                   {/* satu harga: tampil total barang, saat diketuk mengubah harga satuan */}
@@ -279,7 +278,7 @@ export default function CatatPenjualanPage() {
                     onFocus={() => setEditHarga(i.key)}
                     onBlur={() => setEditHarga(null)}
                     onChange={(e) => update(i.key, { harga_satuan: digit(e.target.value) })}
-                    className="h-10 min-w-0 flex-1 rounded-xl border bg-background px-2 text-right text-sm font-bold outline-none tabular focus:border-ring focus:ring-[3px] focus:ring-ring/30"
+                    className="h-9 min-w-0 flex-1 rounded-xl border bg-background px-2 text-right text-xs font-bold outline-none tabular focus:border-ring focus:ring-[3px] focus:ring-ring/30"
                   />
                   <div role="radiogroup" aria-label="Pengambilan barang" className="relative grid shrink-0 grid-cols-2 rounded-full bg-muted p-0.5">
                     <span
@@ -293,7 +292,7 @@ export default function CatatPenjualanPage() {
                         role="radio"
                         aria-checked={!!i.kirim === kirim}
                         onClick={() => update(i.key, { kirim })}
-                        className={`relative h-9 cursor-pointer px-2 text-xs font-semibold transition-colors ${!!i.kirim === kirim ? "text-primary-foreground" : "text-muted-foreground"}`}
+                        className={`relative h-8 cursor-pointer px-1.5 text-[11px] font-semibold transition-colors ${!!i.kirim === kirim ? "text-primary-foreground" : "text-muted-foreground"}`}
                       >
                         {kirim ? "Dikirim" : "Dibawa"}
                       </button>
@@ -308,14 +307,14 @@ export default function CatatPenjualanPage() {
         {cart.length > 0 && (
           <div className="border-t px-3 py-1.5">
             {bukaCatatan ? (
-              <Input autoFocus placeholder="Catatan" value={catatan} onChange={(e) => setCatatan(e.target.value)} className="my-1 h-10 text-base" />
+              <Input autoFocus placeholder="Catatan" value={catatan} onChange={(e) => setCatatan(e.target.value)} className="my-1 h-9 text-sm" />
             ) : (
               <button
                 type="button"
                 onClick={() => setBukaCatatan(true)}
-                className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 px-1 text-sm font-semibold text-primary"
+                className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 px-1 text-xs font-semibold text-primary"
               >
-                <Plus className="size-4" /> Tambah catatan
+                <Plus className="size-3.5" /> Tambah catatan
               </button>
             )}
           </div>
