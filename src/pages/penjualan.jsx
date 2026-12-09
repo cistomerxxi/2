@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
-import { Copy, Eye, FileDown, FileSpreadsheet, MessageCircle, Printer, ReceiptText, Search, Trash2 } from "lucide-react"
+import { Copy, Eye, FileDown, FileSpreadsheet, MessageCircle, ReceiptText, Search, Trash2 } from "lucide-react"
 import { fetchAll, supabase } from "@/lib/supabase"
 import { useAuth } from "@/hooks/use-auth"
 import { useDebounce } from "@/hooks/use-debounce"
-import { exportExcel, exportPdf, notaPdf } from "@/lib/export"
+import { exportExcel, exportPdf } from "@/lib/export"
 import { METODE_BAYAR, angka, errMsg, isoDate, noNota, rupiah, tanggal, tanggalWaktu } from "@/lib/utils"
 import { ConfirmDialog, EmptyState, PageHeader, Pagination, Spinner } from "@/components/common"
 import { Button } from "@/components/ui/button"
@@ -42,7 +42,7 @@ const rpWa = (n) => `Rp.${Math.round(Number(n)).toLocaleString("id-ID")}`
 function teksWa(items, total) {
   const baris = items.map((i) => {
     const brand = i.brand && !i.nama_produk.toLowerCase().includes(i.brand.toLowerCase()) ? ` ${i.brand}` : ""
-    return `*${i.nama_produk}${brand}* # [${Number(i.qty)}pcs] _${rpWa(i.subtotal)}_`
+    return `• *${i.nama_produk}${brand}* # [${Number(i.qty)}pcs] _${rpWa(i.subtotal)}_`
   })
   return [...baris, `Total: *${rpWa(total)}*`].join("\n")
 }
@@ -81,17 +81,6 @@ function DetailDialog({ sale, onOpenChange, onDeleted }) {
       aktif = false
     }
   }, [sale])
-
-  const nota = () =>
-    notaPdf({
-      id: sale.id,
-      tanggal: sale.tanggal,
-      pelanggan: sale.customers?.nama,
-      metode_bayar: sale.metode_bayar,
-      catatan: sale.catatan,
-      kasir: sale.profiles?.nama,
-      items,
-    })
 
   async function hapus() {
     const { error } = await supabase.from("sales").delete().eq("id", sale.id)
@@ -171,16 +160,12 @@ function DetailDialog({ sale, onOpenChange, onDeleted }) {
               <Copy /> Salin teks
             </Button>
             <Button
-              variant="outline"
               disabled={!items?.length}
               onClick={() =>
                 window.open(`https://wa.me/?text=${encodeURIComponent(teksWa(items, sale.total))}`, "_blank", "noopener")
               }
             >
               <MessageCircle /> WhatsApp
-            </Button>
-            <Button onClick={nota} disabled={!items?.length}>
-              <Printer /> Cetak nota
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -351,7 +336,7 @@ export default function PenjualanPage() {
 
   return (
     <>
-      <PageHeader title="Penjualan" description="Riwayat transaksi, nota, dan laporan.">
+      <PageHeader title="Penjualan" description="Riwayat transaksi dan laporan.">
         <Button variant="outline" onClick={() => doExport("xlsx")} disabled={exporting}>
           {exporting ? <Spinner /> : <FileSpreadsheet />} Excel
         </Button>
