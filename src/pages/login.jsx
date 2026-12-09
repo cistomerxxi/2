@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { CircleAlert, Eye, EyeOff, ShoppingCart } from "lucide-react"
+import { ArrowRight, CircleAlert, Eye, EyeOff, Lock, ShoppingCart, User } from "lucide-react"
 import { APP_NAME, supabase } from "@/lib/supabase"
 import { errMsg } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -39,33 +39,48 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="grid min-h-dvh place-items-center bg-background px-6 py-10">
-      <div className="w-full max-w-xs">
-        <div className="mb-8 flex flex-col items-center gap-3">
-          <div className="grid size-12 place-items-center rounded-2xl bg-primary text-primary-foreground">
-            <ShoppingCart className="size-6" strokeWidth={2.25} />
+    <main className="relative grid min-h-dvh place-items-center overflow-hidden bg-white px-6 py-10 font-[Inter,sans-serif]">
+      {/* lengkung hijau lembut di sudut */}
+      <div aria-hidden="true" className="pointer-events-none absolute -top-40 -left-32 size-96 rounded-full bg-emerald-100/70" />
+      <div aria-hidden="true" className="pointer-events-none absolute -top-48 -left-20 size-[28rem] rounded-full bg-emerald-50/80" />
+      <div aria-hidden="true" className="pointer-events-none absolute -right-40 -bottom-44 size-[26rem] rounded-full bg-emerald-100/60" />
+      <div aria-hidden="true" className="pointer-events-none absolute -right-16 -bottom-32 size-72 rounded-full bg-emerald-100/70" />
+
+      <div className="relative w-full max-w-sm animate-in duration-500 fade-in slide-in-from-bottom-3">
+        <div className="mb-9 flex flex-col items-center text-center">
+          <div className="relative grid size-20 place-items-center rounded-[1.6rem] bg-linear-to-br from-[#0f766e] to-[#064e4b] shadow-lg shadow-teal-900/20">
+            <span aria-hidden="true" className="absolute top-[2.1rem] left-2.5 flex flex-col gap-1">
+              <i className="block h-0.5 w-3.5 rounded-full bg-white/40" />
+              <i className="block h-0.5 w-2.5 rounded-full bg-white/40" />
+            </span>
+            <ShoppingCart className="relative ml-3 size-9 text-white" strokeWidth={2} />
           </div>
-          <h1 className="text-xl font-extrabold tracking-tight">{APP_NAME}</h1>
+          <h1 className="mt-6 text-3xl font-bold tracking-tight text-slate-900">{APP_NAME}</h1>
+          <p className="mt-2 text-base text-slate-500">Kelola penjualan dengan mudah</p>
         </div>
 
-        <form onSubmit={submit} className="space-y-3">
-          <Input
-            aria-label="Username"
-            placeholder="Username"
-            autoComplete="username"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            autoFocus
-            required
-            value={username}
-            onChange={(e) => {
-              setUsername(e.target.value)
-              if (galat) setGalat("")
-            }}
-            className="h-12 rounded-xl bg-card text-base"
-          />
+        <form onSubmit={submit} className="space-y-4">
           <div className="relative">
+            <User aria-hidden="true" className="pointer-events-none absolute top-1/2 left-5 size-5 -translate-y-1/2 text-slate-500" />
+            <Input
+              aria-label="Username"
+              placeholder="Username"
+              autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              autoFocus
+              required
+              value={username}
+              onChange={(e) => {
+                setUsername(e.target.value)
+                if (galat) setGalat("")
+              }}
+              className="h-14 rounded-full border-slate-200 bg-white pl-14 text-base shadow-sm shadow-slate-200/70 transition-shadow focus-visible:shadow-md"
+            />
+          </div>
+          <div className="relative">
+            <Lock aria-hidden="true" className="pointer-events-none absolute top-1/2 left-5 size-5 -translate-y-1/2 text-slate-500" />
             <Input
               aria-label="Kata sandi"
               placeholder="Kata sandi"
@@ -78,26 +93,30 @@ export default function LoginPage() {
                 setPassword(e.target.value)
                 if (galat) setGalat("")
               }}
-              className="h-12 rounded-xl bg-card pr-12 text-base"
+              className="h-14 rounded-full border-slate-200 bg-white pr-14 pl-14 text-base shadow-sm shadow-slate-200/70 transition-shadow focus-visible:shadow-md"
             />
             <button
               type="button"
               aria-label={lihat ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
               onClick={() => setLihat((v) => !v)}
-              className="absolute top-1/2 right-1.5 grid size-10 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-muted-foreground"
+              className="absolute top-1/2 right-3 grid size-10 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-slate-500 transition-colors hover:bg-slate-100"
             >
-              {lihat ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
+              {lihat ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
             </button>
           </div>
 
           {galat && (
-            <p role="alert" className="flex items-center gap-2 text-sm text-destructive">
+            <p role="alert" className="flex items-center gap-2 px-2 text-sm text-destructive animate-in fade-in">
               <CircleAlert className="size-4 shrink-0" /> {galat}
             </p>
           )}
 
-          <Button type="submit" size="lg" className="h-12 w-full rounded-xl text-base" disabled={busy}>
-            {busy ? <Spinner /> : "Masuk"}
+          <Button
+            type="submit"
+            disabled={busy}
+            className="h-14 w-full rounded-full bg-[#02594f] text-base font-semibold text-white shadow-lg shadow-teal-900/25 transition-all hover:bg-[#02594f]/90 active:scale-[0.98]"
+          >
+            {busy ? <Spinner /> : <>Masuk <ArrowRight className="size-5" /></>}
           </Button>
         </form>
 
