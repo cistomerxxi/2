@@ -3,7 +3,7 @@ import { HashRouter, Navigate, Route, Routes } from "react-router"
 import { LogOut, ShieldAlert } from "lucide-react"
 import { useAuth } from "@/hooks/use-auth"
 import { Layout } from "@/components/layout"
-import { Spinner } from "@/components/common"
+import { DaftarSkeleton, Skeleton } from "@/components/common"
 import { Button } from "@/components/ui/button"
 import LoginPage from "@/pages/login"
 
@@ -13,10 +13,13 @@ const Produk = lazy(() => import("@/pages/produk"))
 const Pelanggan = lazy(() => import("@/pages/pelanggan"))
 const Pengguna = lazy(() => import("@/pages/pengguna"))
 
+// kerangka halaman saat aplikasi atau halaman sedang dimuat
 function FullLoader() {
   return (
-    <div className="grid min-h-dvh place-items-center text-muted-foreground">
-      <Spinner className="size-6" />
+    <div className="mx-auto w-full max-w-3xl space-y-5 px-4 py-8">
+      <Skeleton className="h-8 w-44" />
+      <Skeleton className="h-11 w-full rounded-xl" />
+      <DaftarSkeleton baris={7} />
     </div>
   )
 }

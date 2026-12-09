@@ -23,7 +23,31 @@ export function PageHeader({ title, description, children }) {
   )
 }
 
+export function Skeleton({ className }) {
+  return <div aria-hidden="true" className={cn("animate-pulse rounded-md bg-muted", className)} />
+}
+
+// lebar tiap kolom dibuat bervariasi agar terlihat seperti daftar sungguhan
+const LEBAR_NAMA = ["w-3/5", "w-2/5", "w-4/5", "w-1/2", "w-3/5", "w-2/3"]
+
+export function DaftarSkeleton({ baris = 6 }) {
+  return (
+    <div role="status" aria-label="Memuat" className="w-full space-y-4 py-1 text-left">
+      {Array.from({ length: baris }, (_, n) => (
+        <div key={n} className="flex items-center gap-3">
+          <Skeleton className="h-4 w-12 shrink-0" />
+          <Skeleton className={cn("h-4 flex-1", LEBAR_NAMA[n % LEBAR_NAMA.length])} />
+          <Skeleton className="h-4 w-16 shrink-0" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// Dipakai sebagai penanda "memuat". Di tengah tabel atau dialog (kelas mx-auto) yang tampil
+// adalah kerangka daftar; selain itu tetap berupa putaran kecil, mis. di dalam tombol.
 export function Spinner({ className }) {
+  if (className?.includes("mx-auto")) return <DaftarSkeleton />
   return <Loader2 className={cn("size-4 animate-spin", className)} />
 }
 
