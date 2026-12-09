@@ -70,16 +70,16 @@ async function buatGambar(sale) {
       y += 17
     }
     y += 4
-    // jumlah tebal dan jelas
+    // jumlah paling menonjol: besar, tebal, gelap
     const qty = `${Number(i.qty)} pcs`
-    tulis(qty, 26, y, font(800, 12), "#10292b")
-    // riwayat tidak menyimpan status dibawa/dikirim
+    tulis(qty, 26, y, font(800, 15), "#10292b")
+    // riwayat tidak menyimpan status dibawa/dikirim; status dibuat kecil dan lembut
     if ("kirim" in i) {
       const status = i.kirim ? "Dikirim" : "Dibawa"
       const x = 34 + ctx.measureText(qty).width
-      ctx.font = font(700, 11)
-      kotak(x, y - 12, ctx.measureText(status).width + 16, 17, 9, "#02444a")
-      tulis(status, x + 8, y, font(700, 11), "#fff")
+      ctx.font = font(600, 10)
+      kotak(x, y - 11, ctx.measureText(status).width + 12, 15, 8, "#e3eeed")
+      tulis(status, x + 6, y - 0.5, font(600, 10), "#2f5d60")
     }
     // harga dibedakan dari judul: lebih besar dan berwarna hijau
     tulis(`Rp ${angka(i.qty * i.harga_satuan)}`, LEBAR - 26, y + 1, font(800, 15), "#0d7a5f", "right")
