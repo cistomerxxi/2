@@ -276,7 +276,7 @@ export default function CatatPenjualanPage() {
         ))}
 
       {cart.length > 0 && (
-        <div className="sticky bottom-[calc(var(--offset-nav)+env(safe-area-inset-bottom))] z-20 rounded-2xl border bg-card/95 p-3 shadow-lg backdrop-blur lg:bottom-4">
+        <div className="sticky bottom-[calc(var(--offset-nav)+env(safe-area-inset-bottom))] z-20 rounded-2xl border bg-card/95 p-3 shadow-lg backdrop-blur desk:bottom-4">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0 pl-1">
               <p className="text-xs text-muted-foreground">Total · {jumlah} barang</p>

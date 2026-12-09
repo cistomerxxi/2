@@ -2,6 +2,9 @@
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
+/* Tata letak komputer (menu samping) hanya untuk layar lebar DAN mouse/trackpad.
+   HP tetap memakai menu bawah walau Chrome diset ke "Situs desktop". */
+@custom-variant desk (@media (min-width: 64rem) and (pointer: fine));
 
 :root {
   --radius: 0.875rem;

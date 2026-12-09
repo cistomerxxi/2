@@ -41,7 +41,7 @@ function Logo({ compact }) {
   )
 }
 
-/** Menu samping untuk layar lebar (desktop) */
+/** Menu samping untuk komputer (layar lebar + mouse) */
 function SideNav() {
   const { profile, isAdmin, signOut } = useAuth()
   return (
@@ -94,7 +94,7 @@ function TabBar({ onMore, moreActive }) {
   return (
     <nav
       aria-label="Menu utama"
-      className="tabbar pointer-events-none fixed inset-x-0 bottom-0 z-30 px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] lg:hidden"
+      className="tabbar pointer-events-none fixed inset-x-0 bottom-0 z-30 px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] desk:hidden"
     >
       <div className="pointer-events-auto mx-auto grid max-w-sm grid-cols-4 gap-1 rounded-3xl border bg-card/95 p-1.5 shadow-lg backdrop-blur">
         {TABS.map(({ to, short, icon: Icon, end }) => (
@@ -197,18 +197,18 @@ export function Layout() {
   }, [])
 
   return (
-    <div className="min-h-dvh overflow-x-clip lg:pl-64">
-      <aside className="fixed inset-y-0 left-0 hidden w-64 lg:block">
+    <div className="min-h-dvh overflow-x-clip desk:pl-64">
+      <aside className="fixed inset-y-0 left-0 hidden w-64 desk:block">
         <SideNav />
       </aside>
 
-      <header className="sticky top-0 z-30 border-b bg-background/85 pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden">
+      <header className="sticky top-0 z-30 border-b bg-background/85 pt-[env(safe-area-inset-top)] backdrop-blur desk:hidden">
         <div className="mx-auto flex h-14 max-w-xl items-center px-4">
           <Logo compact />
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl min-w-0 px-4 py-5 pb-36 sm:px-6 lg:px-8 lg:py-8 lg:pb-8">
+      <main className="mx-auto w-full max-w-7xl min-w-0 px-4 py-5 pb-36 sm:px-6 lg:px-8 lg:py-8 desk:pb-8">
         <PasangAplikasi className="mx-auto mb-4 max-w-xl" />
         <Outlet />
       </main>
