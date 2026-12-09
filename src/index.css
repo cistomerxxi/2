@@ -31,6 +31,20 @@
   --sidebar-foreground: oklch(0.9 0.015 190);
   --sidebar-accent: oklch(0.34 0.05 200);
   --sidebar-primary: oklch(0.8 0.12 75);
+
+  /* jarak dari dasar layar ke atas menu bawah (dipakai bilah Total di halaman Catat) */
+  --offset-nav: 5.5rem;
+}
+
+/* Saat keyboard terbuka: menu bawah disembunyikan agar tidak ikut naik di atas keyboard */
+html[data-keyboard="1"] {
+  --offset-nav: 1rem;
+}
+.tabbar {
+  transition: transform 0.2s ease;
+}
+html[data-keyboard="1"] .tabbar {
+  transform: translateY(160%);
 }
 
 @theme inline {

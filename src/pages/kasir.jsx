@@ -13,6 +13,8 @@ import { Input } from "@/components/ui/input"
 
 const SIMPANAN = "keranjang"
 const BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
+// Di HP, jangan buka keyboard otomatis saat halaman dimuat (menutupi layar dan menu bawah)
+const LAYAR_SENTUH = typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches
 const newKey = () => `k${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
 const ribuan = (n) => (n === "" ? "" : Number(n).toLocaleString("id-ID"))
 const digit = (s) => s.replace(/\D/g, "")
@@ -141,7 +143,7 @@ export default function CatatPenjualanPage() {
       </div>
 
       <div className="space-y-1">
-        <ProductPicker onSelect={addProduct} autoFocus inputRef={searchRef} />
+        <ProductPicker onSelect={addProduct} autoFocus={!LAYAR_SENTUH} inputRef={searchRef} />
         <button
           type="button"
           onClick={addManual}
@@ -274,7 +276,7 @@ export default function CatatPenjualanPage() {
         ))}
 
       {cart.length > 0 && (
-        <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 rounded-2xl border bg-card/95 p-3 shadow-lg backdrop-blur lg:bottom-4">
+        <div className="sticky bottom-[calc(var(--offset-nav)+env(safe-area-inset-bottom))] z-20 rounded-2xl border bg-card/95 p-3 shadow-lg backdrop-blur lg:bottom-4">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0 pl-1">
               <p className="text-xs text-muted-foreground">Total · {jumlah} barang</p>
