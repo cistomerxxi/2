@@ -76,23 +76,20 @@ function SideNav() {
   )
 }
 
-/** Menu tab di bawah layar untuk HP */
+/** Kartu menu tab membulat yang mengambang di bawah layar (HP) */
 function TabBar({ onMore, moreActive }) {
   const base =
-    "flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors"
+    "flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-semibold transition-colors"
+  const on = "bg-accent text-accent-foreground"
+  const off = "text-muted-foreground"
   return (
     <nav
       aria-label="Menu utama"
-      className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/90 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] lg:hidden"
     >
-      <div className="mx-auto grid max-w-xl grid-cols-4">
+      <div className="pointer-events-auto mx-auto grid max-w-sm grid-cols-4 gap-1 rounded-3xl border bg-card/95 p-1.5 shadow-lg backdrop-blur">
         {TABS.map(({ to, short, icon: Icon, end }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={end}
-            className={({ isActive }) => cn(base, isActive ? "text-primary" : "text-muted-foreground")}
-          >
+          <NavLink key={to} to={to} end={end} className={({ isActive }) => cn(base, isActive ? on : off)}>
             {({ isActive }) => (
               <>
                 <Icon className="size-5" strokeWidth={isActive ? 2.4 : 1.8} />
@@ -101,11 +98,7 @@ function TabBar({ onMore, moreActive }) {
             )}
           </NavLink>
         ))}
-        <button
-          type="button"
-          onClick={onMore}
-          className={cn(base, "cursor-pointer", moreActive ? "text-primary" : "text-muted-foreground")}
-        >
+        <button type="button" onClick={onMore} className={cn(base, "cursor-pointer", moreActive ? on : off)}>
           <Ellipsis className="size-5" strokeWidth={moreActive ? 2.4 : 1.8} />
           Lainnya
         </button>
@@ -181,7 +174,7 @@ export function Layout() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl min-w-0 px-4 py-5 pb-28 sm:px-6 lg:px-8 lg:py-8 lg:pb-8">
+      <main className="mx-auto w-full max-w-7xl min-w-0 px-4 py-5 pb-36 sm:px-6 lg:px-8 lg:py-8 lg:pb-8">
         <Outlet />
       </main>
 

@@ -34,7 +34,7 @@
 }
 
 @theme inline {
-  --font-sans: "Nunito", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-weight-bold: 600;
   --font-weight-extrabold: 700;
   --radius-sm: calc(var(--radius) - 4px);
