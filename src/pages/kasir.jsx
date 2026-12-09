@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
-import { CheckCircle2, Copy, MessageCircle, Minus, Plus, X } from "lucide-react"
+import { CheckCircle2, MessageCircle, Minus, Plus, X } from "lucide-react"
 import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/hooks/use-auth"
 import { bagikanNota } from "@/lib/nota-gambar"
@@ -15,7 +15,6 @@ const SIMPANAN = "keranjang"
 const newKey = () => `k${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
 const ribuan = (n) => (n === "" ? "" : Number(n).toLocaleString("id-ID"))
 const digit = (s) => s.replace(/\D/g, "")
-const rpWa = (n) => `Rp.${Math.round(n).toLocaleString("id-ID")}`
 
 function bacaKeranjang() {
   try {
@@ -23,23 +22,6 @@ function bacaKeranjang() {
     return Array.isArray(data) ? data : []
   } catch {
     return []
-  }
-}
-
-function teksWa(sale) {
-  const baris = sale.items.map((i) => {
-    const brand = i.brand && !i.nama_produk.toLowerCase().includes(i.brand.toLowerCase()) ? ` ${i.brand}` : ""
-    return `• *${i.nama_produk}${brand}* # [${i.qty}pcs] _${rpWa(i.qty * i.harga_satuan)}_ - ${i.kirim ? "Dikirim" : "Dibawa"}`
-  })
-  return [...baris, `Total: *${rpWa(sale.total)}*`].join("\n")
-}
-
-async function salin(teks) {
-  try {
-    await navigator.clipboard.writeText(teks)
-    toast.success("Teks disalin")
-  } catch {
-    toast.error("Gagal menyalin, salin manual dari pratinjau")
   }
 }
 
@@ -133,27 +115,21 @@ export default function CatatPenjualanPage() {
   return (
     <div className="mx-auto w-full max-w-xl min-w-0 space-y-3">
       <PageHeader title="Catat Penjualan" />
-      <ProductPicker onSelect={addProduct} autoFocus inputRef={searchRef} />
-      <Button variant="link" size="sm" className="px-0" onClick={addManual}>
-        <Plus /> Item di luar daftar
-      </Button>
+      <div className="space-y-1.5">
+        <ProductPicker onSelect={addProduct} autoFocus inputRef={searchRef} />
+        <button type="button" onClick={addManual} className="cursor-pointer text-left text-sm text-blue-700 underline underline-offset-2">
+          Barang tidak ditemukan? Tambahkan disini
+        </button>
+      </div>
 
       {lastSale && (
         <Card className="space-y-3 p-3">
           <p className="flex items-center gap-2 font-bold text-emerald-700">
             <CheckCircle2 className="size-5" /> {noNota(lastSale.id)} tersimpan
           </p>
-          <pre className="rounded-md bg-muted p-3 font-sans text-sm break-words whitespace-pre-wrap select-all">
-            {teksWa(lastSale)}
-          </pre>
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => kirimGambar(lastSale)}>
-              <MessageCircle /> WhatsApp
-            </Button>
-            <Button variant="outline" onClick={() => salin(teksWa(lastSale))}>
-              <Copy /> Salin
-            </Button>
-          </div>
+          <Button onClick={() => kirimGambar(lastSale)}>
+            <MessageCircle /> WhatsApp
+          </Button>
         </Card>
       )}
 
