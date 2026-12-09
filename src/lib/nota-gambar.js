@@ -1,5 +1,5 @@
 const W = 766
-const H = 300
+const H_MIN = 300
 const HEADER = 104
 const MARGIN = 30
 const PAD_X = 32
@@ -50,10 +50,14 @@ function bulat(ctx, x, y, w, h, r) {
   ctx.closePath()
 }
 
-function gambarHalaman(sale, items, no, total) {
+/** Satu gambar berisi semua barang. Lebar tetap 766, tinggi menyesuaikan (minimal 300). */
+function gambarNota(sale, items) {
+  const isi = items.reduce((s, i, n) => s + i.tinggi + (n ? GAP_CARD : 0), 0)
+  const tinggi = Math.max(H_MIN, HEADER + MIN_V * 2 + isi)
+
   const canvas = document.createElement("canvas")
   canvas.width = W
-  canvas.height = H
+  canvas.height = tinggi
   const ctx = canvas.getContext("2d")
 
   const tulis = (teks, x, y, f, warna, rata = "left") => {
@@ -64,7 +68,7 @@ function gambarHalaman(sale, items, no, total) {
   }
 
   ctx.fillStyle = "#f9f8f5"
-  ctx.fillRect(0, 0, W, H)
+  ctx.fillRect(0, 0, W, tinggi)
   ctx.fillStyle = "#022f33"
   ctx.fillRect(0, 0, W, HEADER)
 
@@ -73,10 +77,8 @@ function gambarHalaman(sale, items, no, total) {
   bulat(ctx, 32, (HEADER - 44) / 2, 12, 44, 6)
   ctx.fill()
   tulis(labelTanggal(sale.tanggal), 62, 63, font(700, 31), "#ffffff")
-  if (total > 1) tulis(`${no}/${total}`, W - MARGIN, 62, font(600, 22), "#9fb8ba", "right")
 
-  const isi = items.reduce((s, i, n) => s + i.tinggi + (n ? GAP_CARD : 0), 0)
-  let atas = HEADER + Math.max(MIN_V, (H - HEADER - isi) / 2)
+  let atas = HEADER + (tinggi - HEADER - isi) / 2
 
   for (const i of items) {
     // kartu putih membulat
@@ -99,7 +101,6 @@ function gambarHalaman(sale, items, no, total) {
     const pcs = `${Number(i.qty)} pcs`
     tulis(pcs, x0, dasar, font(400, 25), "#7b8789")
 
-    // riwayat tidak menyimpan status dibawa/dikirim
     if ("kirim" in i) {
       const label = i.kirim ? "Dikirim" : "Dibawa"
       ctx.font = font(400, 25)
@@ -119,7 +120,6 @@ function gambarHalaman(sale, items, no, total) {
   return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("Gagal membuat gambar"))), "image/png"))
 }
 
-/** Ukuran gambar tetap 766x300. Barang yang tidak muat dibuat jadi gambar berikutnya. */
 async function buatGambar(sale) {
   const ukur = document.createElement("canvas").getContext("2d")
   ukur.font = font(600, 28)
@@ -134,45 +134,25 @@ async function buatGambar(sale) {
     return { ...i, baris, tinggi: 22 + baris.length * LH + 12 + PILL_H + 18 }
   })
 
-  const ruang = H - HEADER - MIN_V * 2
-  const halaman = [[]]
-  let pakai = 0
-  for (const i of items) {
-    let ada = halaman[halaman.length - 1]
-    if (ada.length && pakai + GAP_CARD + i.tinggi > ruang) {
-      halaman.push([])
-      pakai = 0
-      ada = halaman[halaman.length - 1]
-    }
-    pakai += i.tinggi + (ada.length ? GAP_CARD : 0)
-    ada.push(i)
-  }
-
-  return Promise.all(halaman.map((its, n) => gambarHalaman(sale, its, n + 1, halaman.length)))
+  return gambarNota(sale, items)
 }
 
-/** Bagikan nota sebagai gambar; jika browser tidak mendukung, unduh. Mengembalikan true bila diunduh. */
+/** Bagikan nota sebagai satu gambar; jika browser tidak mendukung, unduh. Mengembalikan true bila diunduh. */
 export async function bagikanNota(sale) {
-  const blobs = await buatGambar(sale)
-  const files = blobs.map(
-    (b, n) => new File([b], blobs.length > 1 ? `nota-${sale.tanggal}-${n + 1}.png` : `nota-${sale.tanggal}.png`, { type: "image/png" }),
-  )
-  if (navigator.canShare?.({ files })) {
+  const file = new File([await buatGambar(sale)], `nota-${sale.tanggal}.png`, { type: "image/png" })
+  if (navigator.canShare?.({ files: [file] })) {
     try {
-      await navigator.share({ files })
+      await navigator.share({ files: [file] })
       return false
     } catch (e) {
       if (e.name === "AbortError") return false
     }
   }
-  for (const file of files) {
-    const url = URL.createObjectURL(file)
-    const a = document.createElement("a")
-    a.href = url
-    a.download = file.name
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 10000)
-    if (files.length > 1) await new Promise((r) => setTimeout(r, 300))
-  }
+  const url = URL.createObjectURL(file)
+  const a = document.createElement("a")
+  a.href = url
+  a.download = file.name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 10000)
   return true
 }

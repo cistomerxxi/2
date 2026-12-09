@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
-import { Eye, MessageCircle, ReceiptText, Search, Trash2 } from "lucide-react"
+import { ChevronRight, Eye, MessageCircle, ReceiptText, Search, Trash2 } from "lucide-react"
 import { fetchAll, supabase } from "@/lib/supabase"
 import { useAuth } from "@/hooks/use-auth"
 import { useDebounce } from "@/hooks/use-debounce"
@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge"
 import { Input, NativeSelect } from "@/components/ui/input"
 import { Field } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 
 const PAGE = 20
 
@@ -70,7 +70,7 @@ function DetailDialog({ sale, onOpenChange, onDeleted }) {
   return (
     <>
       <Dialog open={!!sale} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-2xl overflow-x-hidden">
           <DialogHeader>
             <DialogTitle>{noNota(sale?.id)}</DialogTitle>
             <DialogDescription>
@@ -84,38 +84,30 @@ function DetailDialog({ sale, onOpenChange, onDeleted }) {
           {items === null ? (
             <Spinner className="mx-auto my-6" />
           ) : (
-            <div className="rounded-lg border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Produk</TableHead>
-                    <TableHead className="text-right">Qty</TableHead>
-                    <TableHead className="text-right">Harga</TableHead>
-                    <TableHead className="text-right">Subtotal</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {items.map((i) => (
-                    <TableRow key={i.id}>
-                      <TableCell className="font-medium">{i.nama_produk}</TableCell>
-                      <TableCell className="text-right tabular">{angka(i.qty)}</TableCell>
-                      <TableCell className="text-right tabular">{rupiah(i.harga_satuan)}</TableCell>
-                      <TableCell className="text-right font-semibold tabular">{rupiah(i.subtotal)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-                <TableFooter>
-                  <TableRow>
-                    <TableCell colSpan={3}>Total</TableCell>
-                    <TableCell className="text-right tabular">{rupiah(sale?.total)}</TableCell>
-                  </TableRow>
-                </TableFooter>
-              </Table>
+            <div className="min-w-0 divide-y overflow-hidden rounded-xl border">
+              {items.map((i) => (
+                <div key={i.id} className="min-w-0 px-3.5 py-3">
+                  <p className="text-sm leading-snug font-semibold break-words">{i.nama_produk}</p>
+                  <div className="mt-1.5 flex items-center justify-between gap-3">
+                    <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                      <span className="tabular">
+                        {angka(i.qty)} × {rupiah(i.harga_satuan)}
+                      </span>
+                      <Badge variant="secondary">{i.kirim ? "Dikirim" : "Dibawa"}</Badge>
+                    </p>
+                    <p className="shrink-0 text-sm font-bold tabular">{rupiah(i.subtotal)}</p>
+                  </div>
+                </div>
+              ))}
+              <div className="flex items-center justify-between gap-3 bg-muted/50 px-3.5 py-3 text-sm font-bold">
+                <span>Total</span>
+                <span className="tabular">{rupiah(sale?.total)}</span>
+              </div>
             </div>
           )}
 
           {sale?.catatan && (
-            <p className="rounded-md bg-muted px-3 py-2 text-sm">
+            <p className="rounded-md bg-muted px-3 py-2 text-sm break-words">
               <span className="font-semibold">Catatan:</span> {sale.catatan}
             </p>
           )}
@@ -204,58 +196,93 @@ export default function PenjualanPage() {
   }, [load])
   useEffect(() => setPage(0), [from, to, metode, dq])
 
+  const memuat = loading && rows.length === 0
+  const kosong = !loading && rows.length === 0
+
   return (
     <>
       <PageHeader title="Penjualan" />
 
-      <Card className="overflow-hidden py-0">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Tanggal</TableHead>
-              <TableHead>Nota / Pelanggan</TableHead>
-              <TableHead className="hidden md:table-cell">Bayar</TableHead>
-              <TableHead className="hidden sm:table-cell text-right">Item</TableHead>
-              <TableHead className="text-right">Total</TableHead>
-              <TableHead className="w-12" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {loading && rows.length === 0 ? (
+      <Card className="min-w-0 gap-0 overflow-hidden py-0">
+        {/* HP: daftar ringkas, tidak pernah melebar */}
+        <div className="divide-y md:hidden">
+          {memuat ? (
+            <div className="py-10">
+              <Spinner className="mx-auto" />
+            </div>
+          ) : kosong ? (
+            <EmptyState icon={ReceiptText} title="Belum ada transaksi pada periode ini" />
+          ) : (
+            rows.map((s) => (
+              <button
+                type="button"
+                key={s.id}
+                onClick={() => setDetail(s)}
+                className={`flex w-full min-w-0 cursor-pointer items-center gap-3 px-4 py-3.5 text-left ${loading ? "opacity-60" : ""}`}
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold">{s.customers?.nama || "Umum"}</p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {tanggal(s.tanggal)} · {s.sale_items?.[0]?.count ?? 0} barang
+                  </p>
+                  <p className="truncate font-mono text-[11px] text-muted-foreground">{noNota(s.id)}</p>
+                </div>
+                <p className="shrink-0 text-sm font-bold tabular">{rupiah(s.total)}</p>
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+              </button>
+            ))
+          )}
+        </div>
+
+        {/* Layar lebar: tabel */}
+        <div className="hidden md:block">
+          <Table>
+            <TableHeader>
               <TableRow>
-                <TableCell colSpan={6} className="py-10 text-center">
-                  <Spinner className="mx-auto" />
-                </TableCell>
+                <TableHead>Tanggal</TableHead>
+                <TableHead>Nota / Pelanggan</TableHead>
+                <TableHead>Bayar</TableHead>
+                <TableHead className="text-right">Item</TableHead>
+                <TableHead className="text-right">Total</TableHead>
+                <TableHead className="w-12" />
               </TableRow>
-            ) : rows.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={6}>
-                  <EmptyState icon={ReceiptText} title="Belum ada transaksi pada periode ini" />
-                </TableCell>
-              </TableRow>
-            ) : (
-              rows.map((s) => (
-                <TableRow key={s.id} className={`cursor-pointer ${loading ? "opacity-60" : ""}`} onClick={() => setDetail(s)}>
-                  <TableCell className="whitespace-nowrap">{tanggal(s.tanggal)}</TableCell>
-                  <TableCell>
-                    <p className="font-semibold">{s.customers?.nama || "Umum"}</p>
-                    <p className="font-mono text-xs text-muted-foreground">{noNota(s.id)}</p>
-                  </TableCell>
-                  <TableCell className="hidden md:table-cell">
-                    {s.metode_bayar ? <Badge variant="secondary">{s.metode_bayar}</Badge> : "-"}
-                  </TableCell>
-                  <TableCell className="hidden sm:table-cell text-right tabular">{s.sale_items?.[0]?.count ?? 0}</TableCell>
-                  <TableCell className="text-right font-bold whitespace-nowrap tabular">{rupiah(s.total)}</TableCell>
-                  <TableCell>
-                    <Button variant="ghost" size="icon-sm" aria-label="Detail">
-                      <Eye />
-                    </Button>
+            </TableHeader>
+            <TableBody>
+              {memuat ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="py-10 text-center">
+                    <Spinner className="mx-auto" />
                   </TableCell>
                 </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
+              ) : kosong ? (
+                <TableRow>
+                  <TableCell colSpan={6}>
+                    <EmptyState icon={ReceiptText} title="Belum ada transaksi pada periode ini" />
+                  </TableCell>
+                </TableRow>
+              ) : (
+                rows.map((s) => (
+                  <TableRow key={s.id} className={`cursor-pointer ${loading ? "opacity-60" : ""}`} onClick={() => setDetail(s)}>
+                    <TableCell className="whitespace-nowrap">{tanggal(s.tanggal)}</TableCell>
+                    <TableCell className="max-w-0 w-full">
+                      <p className="truncate font-semibold">{s.customers?.nama || "Umum"}</p>
+                      <p className="truncate font-mono text-xs text-muted-foreground">{noNota(s.id)}</p>
+                    </TableCell>
+                    <TableCell>{s.metode_bayar ? <Badge variant="secondary">{s.metode_bayar}</Badge> : "-"}</TableCell>
+                    <TableCell className="text-right tabular">{s.sale_items?.[0]?.count ?? 0}</TableCell>
+                    <TableCell className="text-right font-bold whitespace-nowrap tabular">{rupiah(s.total)}</TableCell>
+                    <TableCell>
+                      <Button variant="ghost" size="icon-sm" aria-label="Detail">
+                        <Eye />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
+
         <Pagination page={page} pageSize={PAGE} total={count} onPage={setPage} />
       </Card>
 

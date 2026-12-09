@@ -9,6 +9,9 @@ import { Field } from "@/components/ui/label"
 import { Spinner } from "@/components/common"
 import { PasangAplikasi } from "@/components/pasang-aplikasi"
 
+// Username dipetakan ke email internal; harus sama dengan DOMAIN di fungsi kelola-pengguna.
+const DOMAIN = "elte2.local"
+
 export default function LoginPage() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
@@ -17,7 +20,9 @@ export default function LoginPage() {
   async function submit(e) {
     e.preventDefault()
     setBusy(true)
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+    const id = email.trim()
+    const emailMasuk = id.includes("@") ? id : `${id.toLowerCase()}@${DOMAIN}`
+    const { error } = await supabase.auth.signInWithPassword({ email: emailMasuk, password })
     setBusy(false)
     if (error) toast.error(errMsg(error))
   }
@@ -53,15 +58,18 @@ export default function LoginPage() {
                 Gunakan akun yang sudah didaftarkan oleh admin.
               </p>
             </div>
-            <Field label="Email" htmlFor="email">
+            <Field label="Username atau email" htmlFor="email">
               <Input
                 id="email"
-                type="email"
-                autoComplete="email"
+                type="text"
+                autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="nama@toko.com"
+                placeholder="username"
               />
             </Field>
             <Field label="Kata sandi" htmlFor="password">
