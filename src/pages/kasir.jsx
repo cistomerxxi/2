@@ -240,7 +240,7 @@ export default function CatatPenjualanPage() {
                   </button>
                 </div>
 
-                {/* baris 2: pcs, harga, dibawa/dikirim */}
+                {/* baris 2: pcs, harga (Rp), dibawa/dikirim */}
                 <div className="flex items-center gap-1.5">
                   <div className="flex h-9 shrink-0 items-center rounded-xl border bg-background">
                     <span className="pr-0.5 pl-2.5 text-[11px] text-muted-foreground">pcs</span>
@@ -270,16 +270,19 @@ export default function CatatPenjualanPage() {
                     </button>
                   </div>
                   {/* satu harga: tampil total barang, saat diketuk mengubah harga satuan */}
-                  <input
-                    inputMode="numeric"
-                    aria-label="Harga"
-                    placeholder="Harga"
-                    value={ribuan(editHarga === i.key || i.harga_satuan === "" ? i.harga_satuan : Number(i.qty) * Number(i.harga_satuan))}
-                    onFocus={() => setEditHarga(i.key)}
-                    onBlur={() => setEditHarga(null)}
-                    onChange={(e) => update(i.key, { harga_satuan: digit(e.target.value) })}
-                    className="h-9 min-w-0 flex-1 rounded-xl border bg-background px-2 text-right text-xs font-bold outline-none tabular focus:border-ring focus:ring-[3px] focus:ring-ring/30"
-                  />
+                  <label className="flex h-9 min-w-0 flex-1 items-center gap-1 rounded-xl border bg-background px-2 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/30">
+                    <span className="text-[11px] text-muted-foreground">Rp</span>
+                    <input
+                      inputMode="numeric"
+                      aria-label="Harga"
+                      placeholder="Harga"
+                      value={ribuan(editHarga === i.key || i.harga_satuan === "" ? i.harga_satuan : Number(i.qty) * Number(i.harga_satuan))}
+                      onFocus={() => setEditHarga(i.key)}
+                      onBlur={() => setEditHarga(null)}
+                      onChange={(e) => update(i.key, { harga_satuan: digit(e.target.value) })}
+                      className="min-w-0 flex-1 bg-transparent text-right text-xs font-bold outline-none tabular"
+                    />
+                  </label>
                   <div role="radiogroup" aria-label="Pengambilan barang" className="relative grid shrink-0 grid-cols-2 rounded-full bg-muted p-0.5">
                     <span
                       aria-hidden="true"
