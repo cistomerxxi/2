@@ -63,10 +63,9 @@ async function buatGambar(sale) {
   const items = sale.items.map((i) => {
     const brand = i.brand && !i.nama_produk.toLowerCase().includes(i.brand.toLowerCase()) ? ` ${i.brand}` : ""
     const nama = i.nama_produk + brand
-    const baris = pecah(ctx, nama, 378)
-    const status = "kirim" in i
-    const isi = Math.max(48, baris.length * 16 + (status ? 26 : 2))
-    return { ...i, nama, baris, status, isi, tinggi: isi + 14 }
+    const baris = pecah(ctx, nama, 390)
+    const isi = baris.length * 16 + 24
+    return { ...i, nama, baris, status: "kirim" in i, isi, tinggi: isi + 14 }
   })
   const kartu = items.reduce((s, i) => s + i.tinggi, 0)
   const tinggi = 44 + kartu + 14
@@ -127,32 +126,33 @@ async function buatGambar(sale) {
     if (n) kotak(18, atas, LEBAR - 36, 0.75, 0, "#e3e9f4")
     const y0 = atas + 7
 
-    // blok kiri: ikon sesuai nama barang dan jumlah
-    kotak(18, y0, 44, 48, 10, "#eef2fb")
-    ikon(pilihIkon(i.nama), 30, y0 + 6, 20, BIRU)
-    tulis(`${Number(i.qty)} pcs`, 40, y0 + 41, font(800, 11), "#475569", "center")
-    kotak(70, y0 + 2, 0.75, i.isi - 4, 0, "#dde3ef")
+    // ikon kecil sesuai nama barang
+    kotak(18, y0 + 2, 34, 34, 9, "#eef2fb")
+    ikon(pilihIkon(i.nama), 26, y0 + 10, 18, BIRU)
+    kotak(60, y0 + 2, 0.75, i.isi - 4, 0, "#dde3ef")
 
     // nama barang
     let y = y0 + 12
     for (const b of i.baris) {
-      tulis(b, 80, y, font(700, 13), GELAP)
+      tulis(b, 68, y, font(700, 13), GELAP)
       y += 16
     }
 
-    // status: truk (dikirim) atau keranjang (dibawa); tidak tersedia pada riwayat lama
+    // baris bawah: jumlah pcs, lalu status (truk merah = dikirim, keranjang hijau = dibawa)
+    const dasar = y0 + i.isi - 5
+    const qty = `${Number(i.qty)} pcs`
+    tulis(qty, 68, dasar, font(800, 13), GELAP)
     if (i.status) {
       const teks = i.kirim ? "Dikirim" : "Dibawa"
-      const warna = i.kirim ? ["#dcfce7", "#16a34a"] : ["#dbeafe", "#1d4ed8"]
+      const warna = i.kirim ? ["#fee2e2", "#dc2626"] : ["#dcfce7", "#16a34a"]
+      const x = 68 + ctx.measureText(qty).width + 8
       ctx.font = font(700, 11)
-      const lebar = ctx.measureText(teks).width + 30
-      const yp = y0 + i.isi - 18
-      kotak(80, yp, lebar, 18, 9, warna[0])
-      ikon(i.kirim ? IKON.truk : IKON.keranjang, 85, yp + 3, 12, warna[1], 2.2)
-      tulis(teks, 101, yp + 13, font(700, 11), warna[1])
+      kotak(x, dasar - 13, ctx.measureText(teks).width + 30, 18, 9, warna[0])
+      ikon(i.kirim ? IKON.truk : IKON.keranjang, x + 5, dasar - 10, 12, warna[1], 2.2)
+      tulis(teks, x + 21, dasar, font(700, 11), warna[1])
     }
 
-    tulis(`Rp ${angka(i.qty * i.harga_satuan)}`, LEBAR - 22, y0 + i.isi - 3, font(800, 15), GELAP, "right")
+    tulis(`Rp ${angka(i.qty * i.harga_satuan)}`, LEBAR - 22, dasar, font(800, 15), GELAP, "right")
     atas += i.tinggi
   })
 
