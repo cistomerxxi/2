@@ -26,6 +26,12 @@ function firstOfMonth() {
   return isoDate(new Date(d.getFullYear(), d.getMonth(), 1))
 }
 
+/** Ringkasan isi transaksi untuk judul daftar: nama barang pertama + jumlah barang lainnya */
+function ringkas(s) {
+  const nama = (s.sale_items ?? []).map((i) => i.nama_produk).filter(Boolean)
+  return { pertama: nama[0] || "Tanpa barang", lain: Math.max(0, nama.length - 1), jumlah: (s.sale_items ?? []).length }
+}
+
 /** Satu baris barang saat mengedit transaksi (sama dengan baris keranjang di halaman Catat) */
 function BarisEdit({ item, editHarga, setEditHarga, onChange, onRemove }) {
   return (
@@ -250,8 +256,7 @@ function DetailDialog({ sale, onOpenChange, onDeleted, onChanged }) {
               ) : (
                 <>
                   {tanggal(sale?.tanggal, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
-                  {" · "}
-                  {sale?.customers?.nama || "Pelanggan umum"}
+                  {sale?.customers?.nama ? ` · ${sale.customers.nama}` : ""}
                   {sale?.metode_bayar ? ` · ${sale.metode_bayar}` : ""}
                 </>
               )}
@@ -422,7 +427,7 @@ export default function PenjualanPage() {
     try {
       const [list, totals] = await Promise.all([
         build(
-          "id,tanggal,total,metode_bayar,catatan,created_at,customers(nama),profiles!sales_created_by_fkey(nama),sale_items(count)",
+          "id,tanggal,total,metode_bayar,catatan,created_at,customers(nama),profiles!sales_created_by_fkey(nama),sale_items(nama_produk)",
           { count: "exact" },
         )
           .order("tanggal", { ascending: false })
@@ -463,24 +468,30 @@ export default function PenjualanPage() {
           ) : kosong ? (
             <EmptyState icon={ReceiptText} title="Belum ada transaksi pada periode ini" />
           ) : (
-            rows.map((s) => (
-              <button
-                type="button"
-                key={s.id}
-                onClick={() => setDetail(s)}
-                className={`flex w-full min-w-0 cursor-pointer items-center gap-3 px-4 py-3.5 text-left ${loading ? "opacity-60" : ""}`}
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">{s.customers?.nama || "Umum"}</p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {tanggal(s.tanggal)} · {s.sale_items?.[0]?.count ?? 0} barang
-                  </p>
-                  <p className="truncate font-mono text-[11px] text-muted-foreground">{noNota(s.id)}</p>
-                </div>
-                <p className="shrink-0 text-sm font-bold tabular">{rupiah(s.total)}</p>
-                <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-              </button>
-            ))
+            rows.map((s) => {
+              const r = ringkas(s)
+              return (
+                <button
+                  type="button"
+                  key={s.id}
+                  onClick={() => setDetail(s)}
+                  className={`flex w-full min-w-0 cursor-pointer items-center gap-3 px-4 py-3.5 text-left ${loading ? "opacity-60" : ""}`}
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="flex min-w-0 items-baseline gap-1.5 text-sm font-semibold">
+                      <span className="truncate">{r.pertama}</span>
+                      {r.lain > 0 && <span className="shrink-0 text-xs font-normal text-muted-foreground">+{r.lain} lainnya</span>}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {tanggal(s.tanggal)} · {r.jumlah} barang{s.customers?.nama ? ` · ${s.customers.nama}` : ""}
+                    </p>
+                    <p className="truncate font-mono text-[11px] text-muted-foreground">{noNota(s.id)}</p>
+                  </div>
+                  <p className="shrink-0 text-sm font-bold tabular">{rupiah(s.total)}</p>
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                </button>
+              )
+            })
           )}
         </div>
 
@@ -490,7 +501,7 @@ export default function PenjualanPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>Tanggal</TableHead>
-                <TableHead>Nota / Pelanggan</TableHead>
+                <TableHead>Barang / Nota</TableHead>
                 <TableHead>Bayar</TableHead>
                 <TableHead className="text-right">Item</TableHead>
                 <TableHead className="text-right">Total</TableHead>
@@ -511,23 +522,32 @@ export default function PenjualanPage() {
                   </TableCell>
                 </TableRow>
               ) : (
-                rows.map((s) => (
-                  <TableRow key={s.id} className={`cursor-pointer ${loading ? "opacity-60" : ""}`} onClick={() => setDetail(s)}>
-                    <TableCell className="whitespace-nowrap">{tanggal(s.tanggal)}</TableCell>
-                    <TableCell className="max-w-0 w-full">
-                      <p className="truncate font-semibold">{s.customers?.nama || "Umum"}</p>
-                      <p className="truncate font-mono text-xs text-muted-foreground">{noNota(s.id)}</p>
-                    </TableCell>
-                    <TableCell>{s.metode_bayar ? <Badge variant="secondary">{s.metode_bayar}</Badge> : "-"}</TableCell>
-                    <TableCell className="text-right tabular">{s.sale_items?.[0]?.count ?? 0}</TableCell>
-                    <TableCell className="text-right font-bold whitespace-nowrap tabular">{rupiah(s.total)}</TableCell>
-                    <TableCell>
-                      <Button variant="ghost" size="icon-sm" aria-label="Detail">
-                        <Eye />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))
+                rows.map((s) => {
+                  const r = ringkas(s)
+                  return (
+                    <TableRow key={s.id} className={`cursor-pointer ${loading ? "opacity-60" : ""}`} onClick={() => setDetail(s)}>
+                      <TableCell className="whitespace-nowrap">{tanggal(s.tanggal)}</TableCell>
+                      <TableCell className="max-w-0 w-full">
+                        <p className="flex min-w-0 items-baseline gap-1.5 font-semibold">
+                          <span className="truncate">{r.pertama}</span>
+                          {r.lain > 0 && <span className="shrink-0 text-xs font-normal text-muted-foreground">+{r.lain} lainnya</span>}
+                        </p>
+                        <p className="truncate font-mono text-xs text-muted-foreground">
+                          {noNota(s.id)}
+                          {s.customers?.nama ? ` · ${s.customers.nama}` : ""}
+                        </p>
+                      </TableCell>
+                      <TableCell>{s.metode_bayar ? <Badge variant="secondary">{s.metode_bayar}</Badge> : "-"}</TableCell>
+                      <TableCell className="text-right tabular">{r.jumlah}</TableCell>
+                      <TableCell className="text-right font-bold whitespace-nowrap tabular">{rupiah(s.total)}</TableCell>
+                      <TableCell>
+                        <Button variant="ghost" size="icon-sm" aria-label="Detail">
+                          <Eye />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })
               )}
             </TableBody>
           </Table>
