@@ -1,39 +1,134 @@
 import { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
-import { Eye, MessageCircle, ReceiptText, Search, Trash2 } from "lucide-react"
+import { ChevronRight, CirclePlus, Eye, MessageCircle, Minus, Pencil, Plus, ReceiptText, Search, Trash2, X } from "lucide-react"
 import { fetchAll, supabase } from "@/lib/supabase"
 import { useAuth } from "@/hooks/use-auth"
 import { useDebounce } from "@/hooks/use-debounce"
 import { bagikanNota } from "@/lib/nota-gambar"
-import { METODE_BAYAR, angka, errMsg, isoDate, rupiah, tanggal, tanggalWaktu } from "@/lib/utils"
+import { METODE_BAYAR, angka, errMsg, isoDate, noNota, rupiah, tanggal, tanggalWaktu } from "@/lib/utils"
 import { ConfirmDialog, EmptyState, PageHeader, Pagination, Spinner } from "@/components/common"
+import { ProductPicker } from "@/components/product-picker"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
 import { Input, NativeSelect } from "@/components/ui/input"
 import { Field } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 
 const PAGE = 20
-const BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
+const ribuan = (n) => (n === "" ? "" : Number(n).toLocaleString("id-ID"))
+const digit = (s) => s.replace(/\D/g, "")
+const newKey = () => `k${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
 
 function firstOfMonth() {
   const d = new Date()
   return isoDate(new Date(d.getFullYear(), d.getMonth(), 1))
 }
 
-const tglSingkat = (iso) => {
-  const [, b, t] = String(iso).split("-")
-  return `${t}-${BULAN[Number(b) - 1]}`
+/** Satu baris barang saat mengedit transaksi (sama dengan baris keranjang di halaman Catat) */
+function BarisEdit({ item, editHarga, setEditHarga, onChange, onRemove }) {
+  return (
+    <div className="min-w-0 space-y-2 px-3 py-2.5">
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          {item.manual ? (
+            <Input
+              value={item.nama_produk}
+              onChange={(e) => onChange({ nama_produk: e.target.value })}
+              placeholder="Nama item"
+              className="h-9 text-sm"
+            />
+          ) : (
+            <p className="line-clamp-2 text-xs leading-snug font-semibold">{item.nama_produk}</p>
+          )}
+        </div>
+        <button
+          type="button"
+          aria-label="Hapus item"
+          className="-mt-1.5 -mr-2 grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-muted"
+          onClick={onRemove}
+        >
+          <X className="size-4" />
+        </button>
+      </div>
+
+      <div className="flex items-center gap-1.5">
+        <div className="flex h-9 shrink-0 items-center rounded-xl border bg-background">
+          <span className="pr-0.5 pl-2.5 text-[11px] text-muted-foreground">pcs</span>
+          <button
+            type="button"
+            aria-label="Kurangi"
+            className="grid h-9 w-7 cursor-pointer place-items-center"
+            onClick={() => onChange({ qty: Math.max(1, Number(item.qty) - 1) })}
+          >
+            <Minus className="size-3.5" />
+          </button>
+          <input
+            inputMode="numeric"
+            aria-label="Qty"
+            value={item.qty}
+            onFocus={(e) => e.target.select()}
+            onChange={(e) => onChange({ qty: digit(e.target.value) })}
+            className="w-6 bg-transparent text-center text-sm font-semibold outline-none tabular"
+          />
+          <button
+            type="button"
+            aria-label="Tambah"
+            className="grid h-9 w-7 cursor-pointer place-items-center"
+            onClick={() => onChange({ qty: Number(item.qty) + 1 })}
+          >
+            <Plus className="size-3.5" />
+          </button>
+        </div>
+        {/* satu harga: tampil total barang, saat diketuk mengubah harga satuan */}
+        <label className="flex h-9 min-w-0 flex-1 items-center gap-1 rounded-xl border bg-background px-2 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/30">
+          <span className="text-[11px] text-muted-foreground">Rp</span>
+          <input
+            inputMode="numeric"
+            aria-label="Harga"
+            placeholder="Harga"
+            value={ribuan(editHarga === item.key || item.harga_satuan === "" ? item.harga_satuan : Number(item.qty) * Number(item.harga_satuan))}
+            onFocus={() => setEditHarga(item.key)}
+            onBlur={() => setEditHarga(null)}
+            onChange={(e) => onChange({ harga_satuan: digit(e.target.value) })}
+            className="min-w-0 flex-1 bg-transparent text-right text-xs font-bold outline-none tabular"
+          />
+        </label>
+        <div role="radiogroup" aria-label="Pengambilan barang" className="relative grid shrink-0 grid-cols-2 rounded-full bg-muted p-0.5">
+          <span
+            aria-hidden="true"
+            className={`absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-full bg-primary transition-transform ${item.kirim ? "translate-x-full" : ""}`}
+          />
+          {[false, true].map((kirim) => (
+            <button
+              key={String(kirim)}
+              type="button"
+              role="radio"
+              aria-checked={!!item.kirim === kirim}
+              onClick={() => onChange({ kirim })}
+              className={`relative h-8 cursor-pointer px-1.5 text-[11px] font-semibold transition-colors ${!!item.kirim === kirim ? "text-primary-foreground" : "text-muted-foreground"}`}
+            >
+              {kirim ? "Dikirim" : "Dibawa"}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
 }
 
-function DetailDialog({ sale, onOpenChange, onDeleted }) {
+function DetailDialog({ sale, onOpenChange, onDeleted, onChanged }) {
   const { isAdmin } = useAuth()
   const [items, setItems] = useState(null)
   const [confirm, setConfirm] = useState(false)
+  const [draft, setDraft] = useState(null) // null = mode lihat, objek = mode ubah
+  const [editHarga, setEditHarga] = useState(null)
+  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     setItems(null)
+    setDraft(null)
     if (!sale) return
     let aktif = true
     async function muat() {
@@ -72,68 +167,215 @@ function DetailDialog({ sale, onOpenChange, onDeleted }) {
     onDeleted()
   }
 
+  // ---------- mode ubah ----------
+  function mulaiUbah() {
+    setDraft({
+      tanggal: sale.tanggal,
+      catatan: sale.catatan || "",
+      items: items.map((i) => ({
+        key: i.id,
+        product_id: i.product_id,
+        nama_produk: i.nama_produk,
+        qty: Number(i.qty),
+        harga_satuan: Number(i.harga_satuan),
+        kirim: !!i.kirim,
+        manual: !i.product_id,
+      })),
+    })
+  }
+
+  const ubahItem = (key, patch) =>
+    setDraft((d) => ({ ...d, items: d.items.map((i) => (i.key === key ? { ...i, ...patch } : i)) }))
+  const hapusItem = (key) => setDraft((d) => ({ ...d, items: d.items.filter((i) => i.key !== key) }))
+  const tambahProduk = (p) =>
+    setDraft((d) =>
+      d.items.some((i) => i.product_id === p.id)
+        ? { ...d, items: d.items.map((i) => (i.product_id === p.id ? { ...i, qty: Number(i.qty) + 1 } : i)) }
+        : {
+            ...d,
+            items: [
+              ...d.items,
+              { key: newKey(), product_id: p.id, nama_produk: p.nama, qty: 1, harga_satuan: Number(p.harga), kirim: false, manual: false },
+            ],
+          },
+    )
+  const tambahManual = () =>
+    setDraft((d) => ({
+      ...d,
+      items: [...d.items, { key: newKey(), product_id: null, nama_produk: "", qty: 1, harga_satuan: "", kirim: false, manual: true }],
+    }))
+
+  const totalDraft = draft ? draft.items.reduce((s, i) => s + Number(i.qty) * Number(i.harga_satuan), 0) : 0
+
+  async function simpanUbah() {
+    if (!draft.tanggal) return toast.error("Tanggal wajib diisi")
+    if (draft.items.length === 0) return toast.error("Minimal satu barang")
+    if (draft.items.some((i) => !i.nama_produk.trim())) return toast.error("Nama item wajib diisi")
+    if (draft.items.some((i) => !(Number(i.qty) > 0))) return toast.error("Qty harus lebih dari 0")
+    if (draft.items.some((i) => i.harga_satuan === "")) return toast.error("Harga wajib diisi")
+
+    setSaving(true)
+    const { error } = await supabase.rpc("update_sale", {
+      p_id: sale.id,
+      p_tanggal: draft.tanggal,
+      p_catatan: draft.catatan.trim() || null,
+      p_items: draft.items.map((i) => ({
+        product_id: i.product_id,
+        nama_produk: i.nama_produk.trim(),
+        qty: Number(i.qty),
+        harga_satuan: Number(i.harga_satuan),
+        kirim: !!i.kirim,
+      })),
+    })
+    setSaving(false)
+    if (error) return toast.error(errMsg(error))
+    toast.success("Perubahan disimpan")
+    onOpenChange(false)
+    onChanged()
+  }
+
+  const dalamKeranjang = draft
+    ? Object.fromEntries(draft.items.filter((i) => i.product_id).map((i) => [i.product_id, Number(i.qty) || 0]))
+    : {}
+
   return (
     <>
-      <Dialog open={!!sale} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-2xl">
+      <Dialog open={!!sale} onOpenChange={(v) => !saving && onOpenChange(v)}>
+        <DialogContent className="max-w-2xl overflow-x-hidden">
           <DialogHeader>
-            <DialogTitle>{tanggal(sale?.tanggal, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</DialogTitle>
-            <DialogDescription>{sale?.metode_bayar || ""}</DialogDescription>
+            <DialogTitle>{draft ? `Ubah ${noNota(sale?.id)}` : noNota(sale?.id)}</DialogTitle>
+            <DialogDescription>
+              {draft ? (
+                "Ubah tanggal, barang, jumlah, atau harga lalu simpan."
+              ) : (
+                <>
+                  {tanggal(sale?.tanggal, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
+                  {" · "}
+                  {sale?.customers?.nama || "Pelanggan umum"}
+                  {sale?.metode_bayar ? ` · ${sale.metode_bayar}` : ""}
+                </>
+              )}
+            </DialogDescription>
           </DialogHeader>
 
-          {items === null ? (
-            <Spinner className="mx-auto my-6" />
+          {draft ? (
+            <>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Tanggal" htmlFor="e-tanggal">
+                  <Input
+                    id="e-tanggal"
+                    type="date"
+                    value={draft.tanggal}
+                    onChange={(e) => setDraft((d) => ({ ...d, tanggal: e.target.value }))}
+                    className="h-10"
+                  />
+                </Field>
+                <Field label="Catatan" htmlFor="e-catatan">
+                  <Input
+                    id="e-catatan"
+                    value={draft.catatan}
+                    onChange={(e) => setDraft((d) => ({ ...d, catatan: e.target.value }))}
+                    placeholder="Opsional"
+                    className="h-10"
+                  />
+                </Field>
+              </div>
+
+              <div className="space-y-1">
+                <ProductPicker onSelect={tambahProduk} dalamKeranjang={dalamKeranjang} />
+                <button
+                  type="button"
+                  onClick={tambahManual}
+                  className="inline-flex min-h-9 cursor-pointer items-center gap-2 px-1 text-sm font-semibold text-primary"
+                >
+                  <CirclePlus className="size-[18px]" /> Tambah produk manual
+                </button>
+              </div>
+
+              <div className="min-w-0 divide-y rounded-xl border">
+                {draft.items.length === 0 ? (
+                  <p className="px-4 py-6 text-center text-sm text-muted-foreground">Belum ada barang. Cari dan tambahkan produk.</p>
+                ) : (
+                  draft.items.map((i) => (
+                    <BarisEdit
+                      key={i.key}
+                      item={i}
+                      editHarga={editHarga}
+                      setEditHarga={setEditHarga}
+                      onChange={(patch) => ubahItem(i.key, patch)}
+                      onRemove={() => hapusItem(i.key)}
+                    />
+                  ))
+                )}
+                <div className="flex items-center justify-between gap-3 bg-muted/50 px-3.5 py-3 text-sm font-bold">
+                  <span>Total</span>
+                  <span className="tabular">{rupiah(totalDraft)}</span>
+                </div>
+              </div>
+
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setDraft(null)} disabled={saving}>
+                  Batal
+                </Button>
+                <Button type="button" onClick={simpanUbah} disabled={saving}>
+                  {saving ? <Spinner /> : null} Simpan perubahan
+                </Button>
+              </DialogFooter>
+            </>
           ) : (
-            <div className="rounded-lg border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Produk</TableHead>
-                    <TableHead className="text-right">Qty</TableHead>
-                    <TableHead className="text-right">Harga</TableHead>
-                    <TableHead className="text-right">Subtotal</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
+            <>
+              {items === null ? (
+                <Spinner className="mx-auto my-6" />
+              ) : (
+                <div className="min-w-0 divide-y overflow-hidden rounded-xl border">
                   {items.map((i) => (
-                    <TableRow key={i.id}>
-                      <TableCell className="font-medium">{i.nama_produk}</TableCell>
-                      <TableCell className="text-right tabular">{angka(i.qty)}</TableCell>
-                      <TableCell className="text-right tabular">{rupiah(i.harga_satuan)}</TableCell>
-                      <TableCell className="text-right font-semibold tabular">{rupiah(i.subtotal)}</TableCell>
-                    </TableRow>
+                    <div key={i.id} className="min-w-0 px-3.5 py-3">
+                      <p className="text-sm leading-snug font-semibold break-words">{i.nama_produk}</p>
+                      <div className="mt-1.5 flex items-center justify-between gap-3">
+                        <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                          <span className="tabular">
+                            {angka(i.qty)} × {rupiah(i.harga_satuan)}
+                          </span>
+                          <Badge variant="secondary">{i.kirim ? "Dikirim" : "Dibawa"}</Badge>
+                        </p>
+                        <p className="shrink-0 text-sm font-bold tabular">{rupiah(i.subtotal)}</p>
+                      </div>
+                    </div>
                   ))}
-                </TableBody>
-                <TableFooter>
-                  <TableRow>
-                    <TableCell colSpan={3}>Total</TableCell>
-                    <TableCell className="text-right tabular">{rupiah(sale?.total)}</TableCell>
-                  </TableRow>
-                </TableFooter>
-              </Table>
-            </div>
-          )}
+                  <div className="flex items-center justify-between gap-3 bg-muted/50 px-3.5 py-3 text-sm font-bold">
+                    <span>Total</span>
+                    <span className="tabular">{rupiah(sale?.total)}</span>
+                  </div>
+                </div>
+              )}
 
-          {sale?.catatan && (
-            <p className="rounded-md bg-muted px-3 py-2 text-sm">
-              <span className="font-semibold">Catatan:</span> {sale.catatan}
-            </p>
-          )}
-          <p className="text-xs text-muted-foreground">
-            Dicatat {tanggalWaktu(sale?.created_at)}
-            {sale?.profiles?.nama ? ` oleh ${sale.profiles.nama}` : ""}
-          </p>
+              {sale?.catatan && (
+                <p className="rounded-md bg-muted px-3 py-2 text-sm break-words">
+                  <span className="font-semibold">Catatan:</span> {sale.catatan}
+                </p>
+              )}
+              <p className="text-xs text-muted-foreground">
+                Dicatat {tanggalWaktu(sale?.created_at)}
+                {sale?.profiles?.nama ? ` oleh ${sale.profiles.nama}` : ""}
+              </p>
 
-          <DialogFooter>
-            {isAdmin && (
-              <Button variant="ghost" className="text-destructive sm:mr-auto" onClick={() => setConfirm(true)}>
-                <Trash2 /> Hapus
-              </Button>
-            )}
-            <Button disabled={!items?.length} onClick={kirimGambar}>
-              <MessageCircle /> WhatsApp
-            </Button>
-          </DialogFooter>
+              <DialogFooter>
+                {isAdmin && (
+                  <Button variant="ghost" className="text-destructive sm:mr-auto" onClick={() => setConfirm(true)}>
+                    <Trash2 /> Hapus
+                  </Button>
+                )}
+                {isAdmin && (
+                  <Button variant="outline" disabled={!items} onClick={mulaiUbah}>
+                    <Pencil /> Ubah
+                  </Button>
+                )}
+                <Button disabled={!items?.length} onClick={kirimGambar}>
+                  <MessageCircle /> WhatsApp
+                </Button>
+              </DialogFooter>
+            </>
+          )}
         </DialogContent>
       </Dialog>
       <ConfirmDialog
@@ -180,7 +422,7 @@ export default function PenjualanPage() {
     try {
       const [list, totals] = await Promise.all([
         build(
-          "id,tanggal,total,metode_bayar,catatan,created_at,customers(nama),profiles!sales_created_by_fkey(nama),sale_items(nama_produk)",
+          "id,tanggal,total,metode_bayar,catatan,created_at,customers(nama),profiles!sales_created_by_fkey(nama),sale_items(count)",
           { count: "exact" },
         )
           .order("tanggal", { ascending: false })
@@ -204,58 +446,93 @@ export default function PenjualanPage() {
   }, [load])
   useEffect(() => setPage(0), [from, to, metode, dq])
 
+  const memuat = loading && rows.length === 0
+  const kosong = !loading && rows.length === 0
+
   return (
     <>
       <PageHeader title="Penjualan" />
 
-      <Card className="overflow-hidden py-0">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-16">Tgl</TableHead>
-              <TableHead>Barang</TableHead>
-              <TableHead className="text-right">Total</TableHead>
-              <TableHead className="w-10" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {loading && rows.length === 0 ? (
+      <Card className="min-w-0 gap-0 overflow-hidden py-0">
+        {/* HP: daftar ringkas, tidak pernah melebar */}
+        <div className="divide-y md:hidden">
+          {memuat ? (
+            <div className="py-10">
+              <Spinner className="mx-auto" />
+            </div>
+          ) : kosong ? (
+            <EmptyState icon={ReceiptText} title="Belum ada transaksi pada periode ini" />
+          ) : (
+            rows.map((s) => (
+              <button
+                type="button"
+                key={s.id}
+                onClick={() => setDetail(s)}
+                className={`flex w-full min-w-0 cursor-pointer items-center gap-3 px-4 py-3.5 text-left ${loading ? "opacity-60" : ""}`}
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold">{s.customers?.nama || "Umum"}</p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {tanggal(s.tanggal)} · {s.sale_items?.[0]?.count ?? 0} barang
+                  </p>
+                  <p className="truncate font-mono text-[11px] text-muted-foreground">{noNota(s.id)}</p>
+                </div>
+                <p className="shrink-0 text-sm font-bold tabular">{rupiah(s.total)}</p>
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+              </button>
+            ))
+          )}
+        </div>
+
+        {/* Layar lebar: tabel */}
+        <div className="hidden md:block">
+          <Table>
+            <TableHeader>
               <TableRow>
-                <TableCell colSpan={4} className="py-10 text-center">
-                  <Spinner className="mx-auto" />
-                </TableCell>
+                <TableHead>Tanggal</TableHead>
+                <TableHead>Nota / Pelanggan</TableHead>
+                <TableHead>Bayar</TableHead>
+                <TableHead className="text-right">Item</TableHead>
+                <TableHead className="text-right">Total</TableHead>
+                <TableHead className="w-12" />
               </TableRow>
-            ) : rows.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={4}>
-                  <EmptyState icon={ReceiptText} title="Belum ada transaksi pada periode ini" />
-                </TableCell>
-              </TableRow>
-            ) : (
-              rows.map((s) => {
-                const nama = (s.sale_items ?? []).map((i) => i.nama_produk).join(", ")
-                const panjang = nama.length > 60
-                return (
+            </TableHeader>
+            <TableBody>
+              {memuat ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="py-10 text-center">
+                    <Spinner className="mx-auto" />
+                  </TableCell>
+                </TableRow>
+              ) : kosong ? (
+                <TableRow>
+                  <TableCell colSpan={6}>
+                    <EmptyState icon={ReceiptText} title="Belum ada transaksi pada periode ini" />
+                  </TableCell>
+                </TableRow>
+              ) : (
+                rows.map((s) => (
                   <TableRow key={s.id} className={`cursor-pointer ${loading ? "opacity-60" : ""}`} onClick={() => setDetail(s)}>
-                    <TableCell className="align-top font-semibold whitespace-nowrap">{tglSingkat(s.tanggal)}</TableCell>
-                    <TableCell className="max-w-0 align-top">
-                      <p
-                        className="max-h-[3.9em] overflow-hidden text-sm leading-[1.3]"
-                        style={panjang ? { WebkitMaskImage: "linear-gradient(to bottom, #000 55%, transparent)", maskImage: "linear-gradient(to bottom, #000 55%, transparent)" } : undefined}
-                      >
-                        {nama || "-"}
-                      </p>
+                    <TableCell className="whitespace-nowrap">{tanggal(s.tanggal)}</TableCell>
+                    <TableCell className="max-w-0 w-full">
+                      <p className="truncate font-semibold">{s.customers?.nama || "Umum"}</p>
+                      <p className="truncate font-mono text-xs text-muted-foreground">{noNota(s.id)}</p>
                     </TableCell>
-                    <TableCell className="text-right align-top font-bold whitespace-nowrap tabular">{rupiah(s.total)}</TableCell>
-                    <TableCell className="align-top">
-                      <Eye className="size-4 text-muted-foreground" />
+                    <TableCell>{s.metode_bayar ? <Badge variant="secondary">{s.metode_bayar}</Badge> : "-"}</TableCell>
+                    <TableCell className="text-right tabular">{s.sale_items?.[0]?.count ?? 0}</TableCell>
+                    <TableCell className="text-right font-bold whitespace-nowrap tabular">{rupiah(s.total)}</TableCell>
+                    <TableCell>
+                      <Button variant="ghost" size="icon-sm" aria-label="Detail">
+                        <Eye />
+                      </Button>
                     </TableCell>
                   </TableRow>
-                )
-              })
-            )}
-          </TableBody>
-        </Table>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
+
         <Pagination page={page} pageSize={PAGE} total={count} onPage={setPage} />
       </Card>
 
@@ -292,7 +569,7 @@ export default function PenjualanPage() {
         <p className="text-lg font-extrabold tabular">{rupiah(summary.total)}</p>
       </div>
 
-      <DetailDialog sale={detail} onOpenChange={(v) => !v && setDetail(null)} onDeleted={load} />
+      <DetailDialog sale={detail} onOpenChange={(v) => !v && setDetail(null)} onDeleted={load} onChanged={load} />
     </>
   )
 }
