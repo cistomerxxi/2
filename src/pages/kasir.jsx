@@ -16,6 +16,7 @@ import { useAuth } from "@/hooks/use-auth"
 import { bagikanNota } from "@/lib/nota-gambar"
 import { errMsg, isoDate, noNota, rupiah } from "@/lib/utils"
 import { ProductPicker } from "@/components/product-picker"
+import { PilihAmbil } from "@/components/pilih-ambil"
 import { Spinner } from "@/components/common"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -240,7 +241,7 @@ export default function CatatPenjualanPage() {
                   </button>
                 </div>
 
-                {/* baris 2: pcs, harga (Rp), dibawa/dikirim */}
+                {/* baris 2: pcs, harga (Rp), dibawa (keranjang) / dikirim (truk) */}
                 <div className="flex items-center gap-1.5">
                   <div className="flex h-9 shrink-0 items-center rounded-xl border bg-background">
                     <span className="pr-0.5 pl-2.5 text-[11px] text-muted-foreground">pcs</span>
@@ -283,24 +284,7 @@ export default function CatatPenjualanPage() {
                       className="min-w-0 flex-1 bg-transparent text-right text-xs font-bold outline-none tabular"
                     />
                   </label>
-                  <div role="radiogroup" aria-label="Pengambilan barang" className="relative grid shrink-0 grid-cols-2 rounded-full bg-muted p-0.5">
-                    <span
-                      aria-hidden="true"
-                      className={`absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-full bg-primary transition-transform ${i.kirim ? "translate-x-full" : ""}`}
-                    />
-                    {[false, true].map((kirim) => (
-                      <button
-                        key={String(kirim)}
-                        type="button"
-                        role="radio"
-                        aria-checked={!!i.kirim === kirim}
-                        onClick={() => update(i.key, { kirim })}
-                        className={`relative h-8 cursor-pointer px-1.5 text-[11px] font-semibold transition-colors ${!!i.kirim === kirim ? "text-primary-foreground" : "text-muted-foreground"}`}
-                      >
-                        {kirim ? "Dikirim" : "Dibawa"}
-                      </button>
-                    ))}
-                  </div>
+                  <PilihAmbil kirim={i.kirim} onChange={(kirim) => update(i.key, { kirim })} />
                 </div>
               </div>
             ))}

@@ -8,6 +8,7 @@ import { bagikanNota } from "@/lib/nota-gambar"
 import { METODE_BAYAR, angka, errMsg, isoDate, noNota, rupiah, tanggal, tanggalWaktu } from "@/lib/utils"
 import { ConfirmDialog, EmptyState, PageHeader, Pagination, Spinner } from "@/components/common"
 import { ProductPicker } from "@/components/product-picker"
+import { LabelAmbil, PilihAmbil } from "@/components/pilih-ambil"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -101,24 +102,7 @@ function BarisEdit({ item, editHarga, setEditHarga, onChange, onRemove }) {
             className="min-w-0 flex-1 bg-transparent text-right text-xs font-bold outline-none tabular"
           />
         </label>
-        <div role="radiogroup" aria-label="Pengambilan barang" className="relative grid shrink-0 grid-cols-2 rounded-full bg-muted p-0.5">
-          <span
-            aria-hidden="true"
-            className={`absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-full bg-primary transition-transform ${item.kirim ? "translate-x-full" : ""}`}
-          />
-          {[false, true].map((kirim) => (
-            <button
-              key={String(kirim)}
-              type="button"
-              role="radio"
-              aria-checked={!!item.kirim === kirim}
-              onClick={() => onChange({ kirim })}
-              className={`relative h-8 cursor-pointer px-1.5 text-[11px] font-semibold transition-colors ${!!item.kirim === kirim ? "text-primary-foreground" : "text-muted-foreground"}`}
-            >
-              {kirim ? "Dikirim" : "Dibawa"}
-            </button>
-          ))}
-        </div>
+        <PilihAmbil kirim={item.kirim} onChange={(kirim) => onChange({ kirim })} />
       </div>
     </div>
   )
@@ -341,7 +325,7 @@ function DetailDialog({ sale, onOpenChange, onDeleted, onChanged }) {
                           <span className="tabular">
                             {angka(i.qty)} × {rupiah(i.harga_satuan)}
                           </span>
-                          <Badge variant="secondary">{i.kirim ? "Dikirim" : "Dibawa"}</Badge>
+                          <LabelAmbil kirim={i.kirim} />
                         </p>
                         <p className="shrink-0 text-sm font-bold tabular">{rupiah(i.subtotal)}</p>
                       </div>
