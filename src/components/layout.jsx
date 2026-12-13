@@ -1,8 +1,19 @@
 import { useEffect, useState } from "react"
 import { NavLink, Outlet, useLocation } from "react-router"
-import { ChevronRight, Ellipsis, LogOut, Package, ReceiptText, ShieldCheck, ShoppingCart, Users } from "lucide-react"
+import {
+  ChevronRight,
+  Ellipsis,
+  LogOut,
+  Package,
+  ReceiptText,
+  RefreshCw,
+  ShieldCheck,
+  ShoppingCart,
+  Users,
+} from "lucide-react"
 import { useAuth } from "@/hooks/use-auth"
 import { APP_NAME } from "@/lib/supabase"
+import { VERSI, segarkanAplikasi } from "@/lib/versi"
 import { BottomSheetContent, Dialog, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { PasangAplikasi } from "@/components/pasang-aplikasi"
@@ -64,6 +75,7 @@ function SideNav() {
             key={to}
             to={to}
             end={end}
+            viewTransition
             className={({ isActive }) =>
               cn(
                 "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors",
@@ -89,17 +101,28 @@ function SideNav() {
         >
           <LogOut /> Keluar
         </Button>
+        <p className="mt-2 px-2 text-[11px] text-muted-foreground/70">Versi {VERSI}</p>
       </div>
     </div>
+  )
+}
+
+/** Latar tab aktif: elemen bersama yang meluncur antar tab saat pindah halaman */
+function LatarAktif() {
+  return (
+    <span
+      aria-hidden="true"
+      className="absolute inset-0 rounded-2xl bg-accent"
+      style={{ viewTransitionName: "tab-aktif" }}
+    />
   )
 }
 
 /** Kartu menu tab membulat yang mengambang di bawah layar (HP) */
 function TabBar({ onMore, moreActive }) {
   const base =
-    "flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-semibold transition-colors"
-  const on = "bg-accent text-accent-foreground"
-  const off = "text-muted-foreground"
+    "relative flex min-h-[3.25rem] flex-col items-center justify-center rounded-2xl text-[11px] font-semibold transition-colors"
+  const isi = "relative flex flex-col items-center gap-0.5"
   return (
     <nav
       aria-label="Menu utama"
@@ -107,25 +130,41 @@ function TabBar({ onMore, moreActive }) {
     >
       <div className="pointer-events-auto mx-auto grid max-w-sm grid-cols-4 gap-1 rounded-3xl border bg-card/95 p-1.5 shadow-lg backdrop-blur">
         {TABS.map(({ to, short, icon: Icon, end }) => (
-          <NavLink key={to} to={to} end={end} className={({ isActive }) => cn(base, isActive ? on : off)}>
+          <NavLink
+            key={to}
+            to={to}
+            end={end}
+            viewTransition
+            className={({ isActive }) => cn(base, isActive ? "text-accent-foreground" : "text-muted-foreground")}
+          >
             {({ isActive }) => (
               <>
-                <Icon className="size-5" strokeWidth={isActive ? 2.4 : 1.8} />
-                {short}
+                {isActive && <LatarAktif />}
+                <span className={isi}>
+                  <Icon className="size-5" strokeWidth={isActive ? 2.4 : 1.8} />
+                  {short}
+                </span>
               </>
             )}
           </NavLink>
         ))}
-        <button type="button" onClick={onMore} className={cn(base, "cursor-pointer", moreActive ? on : off)}>
-          <Ellipsis className="size-5" strokeWidth={moreActive ? 2.4 : 1.8} />
-          Lainnya
+        <button
+          type="button"
+          onClick={onMore}
+          className={cn(base, "cursor-pointer", moreActive ? "text-accent-foreground" : "text-muted-foreground")}
+        >
+          {moreActive && <LatarAktif />}
+          <span className={isi}>
+            <Ellipsis className="size-5" strokeWidth={moreActive ? 2.4 : 1.8} />
+            Lainnya
+          </span>
         </button>
       </div>
     </nav>
   )
 }
 
-/** Panel dari bawah: profil, menu admin, keluar */
+/** Panel dari bawah: profil, menu admin, perbarui aplikasi, keluar */
 function MoreSheet({ open, onOpenChange }) {
   const { profile, isAdmin, signOut } = useAuth()
   const initial = (profile?.nama || "P").trim().charAt(0).toUpperCase()
@@ -148,6 +187,7 @@ function MoreSheet({ open, onOpenChange }) {
               <NavLink
                 key={to}
                 to={to}
+                viewTransition
                 onClick={() => onOpenChange(false)}
                 className={({ isActive }) =>
                   cn(
@@ -161,6 +201,15 @@ function MoreSheet({ open, onOpenChange }) {
                 <ChevronRight className="size-4 text-muted-foreground" />
               </NavLink>
             ))}
+          <button
+            type="button"
+            onClick={segarkanAplikasi}
+            className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors hover:bg-muted"
+          >
+            <RefreshCw className="size-[18px] text-muted-foreground" />
+            <span className="flex-1 text-left">Perbarui aplikasi</span>
+            <span className="text-xs font-normal text-muted-foreground">Versi {VERSI}</span>
+          </button>
           <button
             type="button"
             onClick={signOut}
@@ -219,7 +268,10 @@ export function Layout() {
 
       <main className="mx-auto w-full max-w-7xl min-w-0 px-4 py-4 pb-36 sm:px-6 lg:px-8 lg:py-8 desk:pb-8">
         <PasangAplikasi className="mx-auto mb-3 max-w-xl" />
-        <Outlet />
+        {/* isi halaman diberi nama agar bisa dianimasikan saat pindah halaman */}
+        <div style={{ viewTransitionName: "halaman" }}>
+          <Outlet />
+        </div>
       </main>
 
       <TabBar onMore={() => setMore(true)} moreActive={moreActive} />

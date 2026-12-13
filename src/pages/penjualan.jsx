@@ -444,7 +444,7 @@ export default function PenjualanPage() {
 
       <Card className="min-w-0 gap-0 overflow-hidden py-0">
         {/* HP: daftar ringkas, tidak pernah melebar */}
-        <div className="divide-y md:hidden">
+        <div className="stagger divide-y md:hidden">
           {memuat ? (
             <div className="py-10">
               <Spinner className="mx-auto" />

@@ -214,7 +214,7 @@ export default function CatatPenjualanPage() {
             </button>
           </div>
         ) : (
-          <div className="divide-y border-t">
+          <div className="stagger divide-y border-t">
             {cart.map((i) => (
               <div key={i.key} className="space-y-2 px-3 py-2.5">
                 {/* baris 1: nama produk (tanpa brand, maksimal 2 baris) */}

@@ -9,9 +9,12 @@ export default defineConfig(({ command, mode }) => {
   // GitHub Pages menyajikan repo "2" di https://<user>.github.io/2/
   const base = command === "build" ? env.VITE_BASE || "/2/" : "/"
   const appName = env.VITE_APP_NAME || "Sales Sharing gan"
+  // 7 huruf pertama kode commit (diisi otomatis oleh GitHub Actions) untuk label versi di aplikasi
+  const versi = (process.env.GITHUB_SHA || "dev").slice(0, 7)
 
   return {
     base,
+    define: { __APP_VERSI__: JSON.stringify(versi) },
     plugins: [
       react(),
       tailwindcss(),
