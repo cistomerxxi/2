@@ -9,16 +9,16 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 
+// kolom mengikuti ekspor Odoo: Name, Sales Price (kolom lain, mis. Forecasted Quantity, diabaikan)
 const ALIAS = {
-  nama: ["nama", "nama produk", "nama_produk", "produk", "name", "nama barang"],
-  brand: ["brand", "merk", "merek"],
-  harga: ["harga", "harga jual", "price", "harga_jual"],
+  nama: ["name", "nama", "nama produk", "nama_produk", "produk", "nama barang"],
+  harga: ["sales price", "harga", "harga jual", "price", "harga_jual"],
 }
 const pickCol = (row, key) => {
   for (const a of ALIAS[key]) if (row[a] !== undefined) return row[a]
   return undefined
 }
-const kunci = (nama, brand) => `${String(nama).trim().toLowerCase()}|${String(brand ?? "").trim().toLowerCase()}`
+const kunciNama = (nama) => String(nama).trim().toLowerCase()
 
 export function ImportDialog({ open, onOpenChange, onDone }) {
   const [parsed, setParsed] = useState(null)
@@ -43,26 +43,33 @@ export function ImportDialog({ open, onOpenChange, onDone }) {
     try {
       const { rows } = await readExcel(file)
       const errors = []
-      const unik = new Map() // baris terakhir menang bila ada nama + brand ganda
+      const unik = new Map() // baris terakhir menang bila ada nama ganda
       for (const r of rows) {
         const nama = String(pickCol(r, "nama") ?? "").trim()
-        const brand = String(pickCol(r, "brand") ?? "").trim()
         const harga = parseAngka(pickCol(r, "harga"))
         if (!nama) errors.push(`Baris ${r.__row}: nama kosong`)
         else if (!(harga >= 0)) errors.push(`Baris ${r.__row}: harga tidak valid`)
-        else unik.set(kunci(nama, brand), { nama, brand, harga })
+        else unik.set(kunciNama(nama), { nama, harga })
       }
 
-      // bandingkan dengan produk yang sudah ada: hanya yang baru atau berubah harga yang diproses
+      // cocokkan dengan produk yang sudah ada berdasarkan nama; hanya yang baru atau berubah harga yang diproses
       const ada = await fetchAll(() => supabase.from("products").select("id,nama,brand,harga").order("id"))
-      const peta = new Map(ada.map((p) => [kunci(p.nama, p.brand), Number(p.harga)]))
+      const peta = new Map()
+      for (const p of ada) {
+        const k = kunciNama(p.nama)
+        peta.set(k, [...(peta.get(k) ?? []), { brand: p.brand ?? "", harga: Number(p.harga) }])
+      }
       const baru = []
       const berubah = []
       let sama = 0
       for (const [k, r] of unik) {
-        if (!peta.has(k)) baru.push(r)
-        else if (peta.get(k) === Number(r.harga)) sama++
-        else berubah.push({ ...r, lama: peta.get(k) })
+        const cocok = peta.get(k)
+        if (!cocok) baru.push({ nama: r.nama, brand: "", harga: r.harga })
+        else {
+          const beda = cocok.filter((m) => m.harga !== Number(r.harga))
+          if (!beda.length) sama++
+          else beda.forEach((m) => berubah.push({ nama: r.nama, brand: m.brand, harga: r.harga, lama: m.harga }))
+        }
       }
       setParsed({ name: file.name, errors, baru, berubah, sama })
     } catch (err) {
@@ -99,15 +106,15 @@ export function ImportDialog({ open, onOpenChange, onDone }) {
   function template() {
     exportExcel("template-impor-produk.xlsx", [
       {
-        name: "Produk",
+        name: "Sheet1",
         columns: [
-          { header: "nama", key: "nama", width: 50 },
-          { header: "brand", key: "brand", width: 20 },
-          { header: "harga", key: "harga", width: 16, numFmt: "#,##0" },
+          { header: "Name", key: "nama", width: 50 },
+          { header: "Sales Price", key: "harga", width: 16, numFmt: "#,##0" },
+          { header: "Forecasted Quantity", key: "qty", width: 20 },
         ],
         rows: [
-          { nama: "TOTO KRAN WASTAFEL TX116LU", brand: "TOTO", harga: 2023000 },
-          { nama: "VOLK JET SHOWER A-147 IVORY", brand: "VOLK", harga: 55000 },
+          { nama: "BELLEZZA HANDLE SET HPS.127.001BZ US15+US26", harga: 160000, qty: 3 },
+          { nama: "BELLEZZA HANDLE SET HPS.185.003 US15+US26", harga: 195000, qty: 7 },
         ],
       },
     ])
@@ -122,8 +129,8 @@ export function ImportDialog({ open, onOpenChange, onDone }) {
           <DialogHeader>
             <DialogTitle>Impor produk dari Excel</DialogTitle>
             <DialogDescription>
-              Kolom: <b>nama</b>, <b>brand</b>, <b>harga</b>. Produk yang sudah ada dengan harga sama dilewati, yang
-              harganya berubah akan diminta konfirmasi.
+              Kolom <b>Name</b> dan <b>Sales Price</b>. Produk yang sudah ada dengan harga sama dilewati, yang harganya
+              berubah akan diminta konfirmasi.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4">
@@ -149,10 +156,8 @@ export function ImportDialog({ open, onOpenChange, onDone }) {
                 {parsed.berubah.length > 0 && (
                   <ul className="max-h-48 divide-y overflow-y-auto rounded-md border bg-card text-xs">
                     {parsed.berubah.map((b) => (
-                      <li key={kunci(b.nama, b.brand)} className="flex items-center justify-between gap-3 px-2 py-1.5">
-                        <span className="min-w-0 truncate font-medium">
-                          {b.nama} {b.brand && <span className="text-muted-foreground">{b.brand}</span>}
-                        </span>
+                      <li key={`${b.nama}|${b.brand}`} className="flex items-center justify-between gap-3 px-2 py-1.5">
+                        <span className="min-w-0 truncate font-medium">{b.nama}</span>
                         <span className="shrink-0 tabular">
                           {rupiah(b.lama)} → <b className={b.harga > b.lama ? "text-destructive" : "text-emerald-700"}>{rupiah(b.harga)}</b>
                         </span>
