@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
-import { FileSpreadsheet, FileUp, Package, Pencil, Plus, Search, Trash2 } from "lucide-react"
+import { FileUp, Package, Pencil, Plus, Search, Trash2 } from "lucide-react"
 import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/hooks/use-auth"
 import { useDebounce } from "@/hooks/use-debounce"
-import { exportExcel, readExcel } from "@/lib/export"
 import { errMsg, parseAngka, rupiah } from "@/lib/utils"
 import { ConfirmDialog, EmptyState, PageHeader, Pagination, Spinner } from "@/components/common"
+import { ImportDialog } from "@/components/import-produk"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -94,143 +94,6 @@ function ProductForm({ open, onOpenChange, product, onSaved }) {
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-const ALIAS = {
-  nama: ["nama", "nama produk", "nama_produk", "produk", "name", "nama barang"],
-  brand: ["brand", "merk", "merek"],
-  harga: ["harga", "harga jual", "price", "harga_jual"],
-}
-const pickCol = (row, key) => {
-  for (const a of ALIAS[key]) if (row[a] !== undefined) return row[a]
-  return undefined
-}
-
-function ImportDialog({ open, onOpenChange, onDone }) {
-  const [parsed, setParsed] = useState(null)
-  const [busy, setBusy] = useState(false)
-  const [progress, setProgress] = useState(0)
-
-  useEffect(() => {
-    if (!open) {
-      setParsed(null)
-      setProgress(0)
-    }
-  }, [open])
-
-  async function onFile(e) {
-    const file = e.target.files?.[0]
-    if (!file) return
-    try {
-      const { rows } = await readExcel(file)
-      const valid = []
-      const errors = []
-      for (const r of rows) {
-        const nama = String(pickCol(r, "nama") ?? "").trim()
-        const brand = String(pickCol(r, "brand") ?? "").trim()
-        const harga = parseAngka(pickCol(r, "harga"))
-        if (!nama) errors.push(`Baris ${r.__row}: nama kosong`)
-        else if (!(harga >= 0)) errors.push(`Baris ${r.__row}: harga tidak valid`)
-        else valid.push({ nama, brand, harga })
-      }
-      setParsed({ name: file.name, valid, errors })
-    } catch (err) {
-      toast.error(`Gagal membaca file: ${errMsg(err)}`)
-    }
-  }
-
-  async function run() {
-    const CHUNK = 500
-    let baru = 0
-    let diperbarui = 0
-    setBusy(true)
-    try {
-      for (let i = 0; i < parsed.valid.length; i += CHUNK) {
-        const { data, error } = await supabase.rpc("import_products", { p_rows: parsed.valid.slice(i, i + CHUNK) })
-        if (error) throw error
-        baru += data?.baru ?? 0
-        diperbarui += data?.diperbarui ?? 0
-        setProgress(Math.min(100, Math.round(((i + CHUNK) / parsed.valid.length) * 100)))
-      }
-      toast.success(`Impor selesai: ${baru} produk baru, ${diperbarui} harga diperbarui`)
-      onOpenChange(false)
-      onDone()
-    } catch (e) {
-      toast.error(errMsg(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  function template() {
-    exportExcel("template-impor-produk.xlsx", [
-      {
-        name: "Produk",
-        columns: [
-          { header: "nama", key: "nama", width: 50 },
-          { header: "brand", key: "brand", width: 20 },
-          { header: "harga", key: "harga", width: 16, numFmt: "#,##0" },
-        ],
-        rows: [
-          { nama: "TOTO KRAN WASTAFEL TX116LU", brand: "TOTO", harga: 2023000 },
-          { nama: "VOLK JET SHOWER A-147 IVORY", brand: "VOLK", harga: 55000 },
-        ],
-      },
-    ])
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={(v) => !busy && onOpenChange(v)}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Impor produk dari Excel</DialogTitle>
-          <DialogDescription>
-            Kolom wajib: <b>nama</b>, <b>harga</b>; opsional <b>brand</b>. Produk dengan nama + brand yang sama akan
-            diperbarui harganya.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-4">
-          <Button variant="outline" onClick={template} className="w-fit">
-            <FileSpreadsheet /> Unduh template
-          </Button>
-          <Input type="file" accept=".xlsx" onChange={onFile} disabled={busy} />
-          {parsed && (
-            <div className="rounded-lg border bg-muted/40 p-3 text-sm">
-              <p className="font-semibold">{parsed.name}</p>
-              <p className="mt-1">
-                <span className="font-bold text-emerald-700">{parsed.valid.length}</span> baris siap diimpor
-                {parsed.errors.length > 0 && (
-                  <>
-                    , <span className="font-bold text-destructive">{parsed.errors.length}</span> dilewati
-                  </>
-                )}
-              </p>
-              {parsed.errors.length > 0 && (
-                <ul className="mt-2 max-h-28 list-disc overflow-y-auto pl-5 text-xs text-muted-foreground">
-                  {parsed.errors.slice(0, 30).map((e) => (
-                    <li key={e}>{e}</li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-          {busy && (
-            <div className="h-2 overflow-hidden rounded-full bg-muted">
-              <div className="h-full bg-primary transition-all" style={{ width: `${progress}%` }} />
-            </div>
-          )}
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
-            Batal
-          </Button>
-          <Button onClick={run} disabled={busy || !parsed?.valid.length}>
-            {busy ? <Spinner /> : <FileUp />} Impor {parsed?.valid.length ?? 0} produk
-          </Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   )
