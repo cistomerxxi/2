@@ -22,9 +22,16 @@ const ribuan = (n) => (n === "" ? "" : Number(n).toLocaleString("id-ID"))
 const digit = (s) => s.replace(/\D/g, "")
 const newKey = () => `k${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
 
+/** Tanggal 1 bulan ini */
 function firstOfMonth() {
   const d = new Date()
   return isoDate(new Date(d.getFullYear(), d.getMonth(), 1))
+}
+
+/** Tanggal terakhir bulan ini (28–31) */
+function lastOfMonth() {
+  const d = new Date()
+  return isoDate(new Date(d.getFullYear(), d.getMonth() + 1, 0))
 }
 
 /** Ringkasan isi transaksi untuk judul daftar: nama barang pertama + jumlah barang lainnya */
@@ -381,8 +388,14 @@ function DetailDialog({ sale, onOpenChange, onDeleted, onChanged }) {
 }
 
 export default function PenjualanPage() {
-  const [from, setFrom] = useState(firstOfMonth())
-  const [to, setTo] = useState(isoDate())
+  // Periode bawaan = tanggal 1 sampai akhir bulan ini. null = ikuti bulan berjalan (otomatis ganti tiap tanggal 1).
+  const [dari, setDari] = useState(null)
+  const [sampai, setSampai] = useState(null)
+  const [, setTik] = useState(0)
+  const from = dari ?? firstOfMonth()
+  const to = sampai ?? lastOfMonth()
+  const bulanBerjalan = dari === null && sampai === null
+
   const [metode, setMetode] = useState("")
   const [q, setQ] = useState("")
   const dq = useDebounce(q.trim(), 300)
@@ -392,6 +405,15 @@ export default function PenjualanPage() {
   const [summary, setSummary] = useState({ total: 0, trx: 0 })
   const [loading, setLoading] = useState(true)
   const [detail, setDetail] = useState(null)
+
+  // Aplikasi yang dibiarkan terbuka melewati pergantian bulan: segarkan periode saat dibuka kembali
+  useEffect(() => {
+    const f = () => {
+      if (document.visibilityState === "visible") setTik((t) => t + 1)
+    }
+    document.addEventListener("visibilitychange", f)
+    return () => document.removeEventListener("visibilitychange", f)
+  }, [])
 
   const build = useCallback(
     (select, opts) => {
@@ -437,6 +459,7 @@ export default function PenjualanPage() {
 
   const memuat = loading && rows.length === 0
   const kosong = !loading && rows.length === 0
+  const namaBulan = new Date().toLocaleDateString("id-ID", { month: "long", year: "numeric" })
 
   return (
     <>
@@ -544,10 +567,10 @@ export default function PenjualanPage() {
         <summary className="cursor-pointer font-semibold text-muted-foreground">Filter</summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Dari">
-            <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+            <Input type="date" value={from} onChange={(e) => setDari(e.target.value)} />
           </Field>
           <Field label="Sampai">
-            <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+            <Input type="date" value={to} onChange={(e) => setSampai(e.target.value)} />
           </Field>
           <Field label="Metode bayar">
             <NativeSelect value={metode} onChange={(e) => setMetode(e.target.value)}>
@@ -566,11 +589,29 @@ export default function PenjualanPage() {
         </div>
       </details>
 
-      <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2 border-t pt-3">
-        <p className="text-sm text-muted-foreground">
-          {tanggal(from)} – {tanggal(to)} · {summary.trx.toLocaleString("id-ID")} transaksi
+      {/* total: bulan berjalan (tanggal 1 sampai akhir bulan), otomatis mulai dari nol tiap tanggal 1 */}
+      <div className="mt-4 border-t pt-3">
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="text-sm font-semibold">{bulanBerjalan ? `Total ${namaBulan}` : "Total periode"}</p>
+          <p className="text-lg font-extrabold tabular">{rupiah(summary.total)}</p>
+        </div>
+        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+          <span>
+            {tanggal(from)} – {tanggal(to)} · {summary.trx.toLocaleString("id-ID")} transaksi
+          </span>
+          {!bulanBerjalan && (
+            <button
+              type="button"
+              onClick={() => {
+                setDari(null)
+                setSampai(null)
+              }}
+              className="cursor-pointer font-semibold text-primary"
+            >
+              Kembali ke bulan ini
+            </button>
+          )}
         </p>
-        <p className="text-lg font-extrabold tabular">{rupiah(summary.total)}</p>
       </div>
 
       <DetailDialog sale={detail} onOpenChange={(v) => !v && setDetail(null)} onDeleted={load} onChanged={load} />
