@@ -1,43 +1,64 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
-import { ChevronRight, CirclePlus, Eye, MessageCircle, Minus, Pencil, Plus, ReceiptText, Search, Trash2, X } from "lucide-react"
+import {
+  ChevronLeft,
+  ChevronRight,
+  CirclePlus,
+  MessageCircle,
+  Minus,
+  Pencil,
+  Plus,
+  ReceiptText,
+  Search,
+  Trash2,
+  Truck,
+  X,
+} from "lucide-react"
 import { fetchAll, supabase } from "@/lib/supabase"
 import { useAuth } from "@/hooks/use-auth"
-import { useDebounce } from "@/hooks/use-debounce"
 import { bagikanNota } from "@/lib/nota-gambar"
 import { METODE_BAYAR, angka, errMsg, isoDate, noNota, rupiah, tanggal, tanggalWaktu } from "@/lib/utils"
-import { ConfirmDialog, EmptyState, PageHeader, Pagination, Spinner } from "@/components/common"
+import { ConfirmDialog, EmptyState, Spinner } from "@/components/common"
 import { ProductPicker } from "@/components/product-picker"
 import { LabelAmbil, PilihAmbil } from "@/components/pilih-ambil"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
 import { Input, NativeSelect } from "@/components/ui/input"
 import { Field } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 
-const PAGE = 20
+const BATAS_AWAL = 30
+const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"]
+const BULAN_PENDEK = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
+const SELECT_SALES =
+  "id,tanggal,total,metode_bayar,catatan,created_at,customers(nama),profiles!sales_created_by_fkey(nama),sale_items(nama_produk,kirim)"
+
 const ribuan = (n) => (n === "" ? "" : Number(n).toLocaleString("id-ID"))
 const digit = (s) => s.replace(/\D/g, "")
 const newKey = () => `k${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
 
-/** Tanggal 1 bulan ini */
-function firstOfMonth() {
-  const d = new Date()
-  return isoDate(new Date(d.getFullYear(), d.getMonth(), 1))
+/** "Hari ini", "Kemarin", atau "Selasa, 23 Des" */
+function labelHari(iso) {
+  const [y, m, d] = iso.split("-").map(Number)
+  const tgl = new Date(y, m - 1, d)
+  const hariIni = new Date()
+  hariIni.setHours(0, 0, 0, 0)
+  const selisih = Math.round((hariIni - tgl) / 86400000)
+  if (selisih === 0) return "Hari ini"
+  if (selisih === 1) return "Kemarin"
+  return `${HARI[tgl.getDay()]}, ${d} ${BULAN_PENDEK[m - 1]}`
 }
 
-/** Tanggal terakhir bulan ini (28–31) */
-function lastOfMonth() {
-  const d = new Date()
-  return isoDate(new Date(d.getFullYear(), d.getMonth() + 1, 0))
-}
-
-/** Ringkasan isi transaksi untuk judul daftar: nama barang pertama + jumlah barang lainnya */
+/** Ringkasan isi transaksi: nama barang pertama, jumlah barang lain, jumlah barang dikirim */
 function ringkas(s) {
-  const nama = (s.sale_items ?? []).map((i) => i.nama_produk).filter(Boolean)
-  return { pertama: nama[0] || "Tanpa barang", lain: Math.max(0, nama.length - 1), jumlah: (s.sale_items ?? []).length }
+  const items = s.sale_items ?? []
+  const nama = items.map((i) => i.nama_produk).filter(Boolean)
+  return {
+    pertama: nama[0] || "Tanpa barang",
+    lain: Math.max(0, nama.length - 1),
+    jumlah: items.length,
+    dikirim: items.filter((i) => i.kirim).length,
+  }
 }
 
 /** Satu baris barang saat mengedit transaksi (sama dengan baris keranjang di halaman Catat) */
@@ -388,23 +409,18 @@ function DetailDialog({ sale, onOpenChange, onDeleted, onChanged }) {
 }
 
 export default function PenjualanPage() {
-  // Periode bawaan = tanggal 1 sampai akhir bulan ini. null = ikuti bulan berjalan (otomatis ganti tiap tanggal 1).
+  // offset 0 = bulan berjalan (otomatis ikut ganti tiap tanggal 1); 1 = bulan lalu, dst.
+  const [offset, setOffset] = useState(0)
+  // rentang khusus (opsional, dari Filter lanjutan)
   const [dari, setDari] = useState(null)
   const [sampai, setSampai] = useState(null)
-  const [, setTik] = useState(0)
-  const from = dari ?? firstOfMonth()
-  const to = sampai ?? lastOfMonth()
-  const bulanBerjalan = dari === null && sampai === null
-
   const [metode, setMetode] = useState("")
   const [q, setQ] = useState("")
-  const dq = useDebounce(q.trim(), 300)
-  const [page, setPage] = useState(0)
-  const [rows, setRows] = useState([])
-  const [count, setCount] = useState(0)
-  const [summary, setSummary] = useState({ total: 0, trx: 0 })
+  const [batas, setBatas] = useState(BATAS_AWAL)
+  const [rows, setRows] = useState(null)
   const [loading, setLoading] = useState(true)
   const [detail, setDetail] = useState(null)
+  const [, setTik] = useState(0)
 
   // Aplikasi yang dibiarkan terbuka melewati pergantian bulan: segarkan periode saat dibuka kembali
   useEffect(() => {
@@ -415,206 +431,276 @@ export default function PenjualanPage() {
     return () => document.removeEventListener("visibilitychange", f)
   }, [])
 
-  const build = useCallback(
-    (select, opts) => {
-      const sel = dq ? select.replace("customers(nama)", "customers!inner(nama)") : select
-      let query = supabase.from("sales").select(sel, opts)
-      if (from) query = query.gte("tanggal", from)
-      if (to) query = query.lte("tanggal", to)
-      if (metode) query = query.eq("metode_bayar", metode)
-      if (dq) query = query.ilike("customers.nama", `%${dq}%`)
-      return query
-    },
-    [from, to, metode, dq],
-  )
+  const sekarang = new Date()
+  const acuan = new Date(sekarang.getFullYear(), sekarang.getMonth() - offset, 1)
+  const awalBulan = isoDate(acuan)
+  const akhirBulan = isoDate(new Date(acuan.getFullYear(), acuan.getMonth() + 1, 0))
+  const kustom = dari !== null || sampai !== null
+  const from = dari ?? awalBulan
+  const to = sampai ?? akhirBulan
+  const namaBulan = acuan.toLocaleDateString("id-ID", { month: "long", year: "numeric" })
+  const hariIniIso = isoDate()
 
-  const load = useCallback(async () => {
+  const muat = useCallback(async () => {
     setLoading(true)
     try {
-      const [list, totals] = await Promise.all([
-        build(
-          "id,tanggal,total,metode_bayar,catatan,created_at,customers(nama),profiles!sales_created_by_fkey(nama),sale_items(nama_produk)",
-          { count: "exact" },
-        )
-          .order("tanggal", { ascending: false })
-          .order("created_at", { ascending: false })
-          .range(page * PAGE, page * PAGE + PAGE - 1),
-        fetchAll(() => build("id,total,customers(nama)").order("id")),
-      ])
-      if (list.error) throw list.error
-      setRows(list.data)
-      setCount(list.count ?? 0)
-      setSummary({ total: totals.reduce((s, r) => s + Number(r.total || 0), 0), trx: totals.length })
+      const data = await fetchAll(() => {
+        let query = supabase.from("sales").select(SELECT_SALES)
+        if (from) query = query.gte("tanggal", from)
+        if (to) query = query.lte("tanggal", to)
+        if (metode) query = query.eq("metode_bayar", metode)
+        return query.order("id")
+      })
+      data.sort(
+        (a, b) => b.tanggal.localeCompare(a.tanggal) || String(b.created_at).localeCompare(String(a.created_at)),
+      )
+      setRows(data)
     } catch (e) {
       toast.error(errMsg(e))
+      setRows((r) => r ?? [])
     } finally {
       setLoading(false)
     }
-  }, [build, page])
+  }, [from, to, metode])
 
   useEffect(() => {
-    load()
-  }, [load])
-  useEffect(() => setPage(0), [from, to, metode, dq])
+    muat()
+  }, [muat])
+  useEffect(() => setBatas(BATAS_AWAL), [from, to, metode, q])
 
-  const memuat = loading && rows.length === 0
-  const kosong = !loading && rows.length === 0
-  const namaBulan = new Date().toLocaleDateString("id-ID", { month: "long", year: "numeric" })
+  const semua = rows ?? []
+  const totalPeriode = useMemo(() => semua.reduce((s, r) => s + Number(r.total || 0), 0), [semua])
+  const hariIni = useMemo(() => semua.filter((r) => r.tanggal === hariIniIso), [semua, hariIniIso])
+  const totalHariIni = hariIni.reduce((s, r) => s + Number(r.total || 0), 0)
+
+  // pencarian: nama barang, nomor nota, atau catatan
+  const kata = q.trim().toLowerCase()
+  const hasil = useMemo(
+    () =>
+      !kata
+        ? semua
+        : semua.filter(
+            (r) =>
+              noNota(r.id).toLowerCase().includes(kata) ||
+              (r.catatan ?? "").toLowerCase().includes(kata) ||
+              (r.sale_items ?? []).some((i) => (i.nama_produk ?? "").toLowerCase().includes(kata)),
+          ),
+    [semua, kata],
+  )
+  const totalHasil = hasil.reduce((s, r) => s + Number(r.total || 0), 0)
+
+  // kelompokkan per tanggal; baris yang ditampilkan dibatasi bertahap
+  const kelompok = useMemo(() => {
+    const peta = new Map()
+    for (const r of hasil) {
+      if (!peta.has(r.tanggal)) peta.set(r.tanggal, [])
+      peta.get(r.tanggal).push(r)
+    }
+    let sisa = batas
+    const keluar = []
+    for (const [tgl, daftar] of peta) {
+      if (sisa <= 0) break
+      keluar.push({ tgl, daftar, tampil: daftar.slice(0, sisa) })
+      sisa -= daftar.length
+    }
+    return keluar
+  }, [hasil, batas])
+
+  function geserBulan(arah) {
+    setDari(null)
+    setSampai(null)
+    setOffset((o) => Math.max(0, o + arah))
+  }
+
+  const memuat = rows === null && loading
+  const labelPeriode = kustom ? `${tanggal(from)} – ${tanggal(to)}` : namaBulan
 
   return (
     <>
-      <PageHeader title="Penjualan" />
+      <div className="mx-auto w-full max-w-2xl min-w-0 space-y-3">
+        {/* 1. pemilih bulan */}
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            aria-label="Bulan sebelumnya"
+            onClick={() => geserBulan(1)}
+            className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full border bg-card"
+          >
+            <ChevronLeft className="size-5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => geserBulan(-offset)}
+            className="min-w-0 cursor-pointer truncate text-xl font-extrabold tracking-tight capitalize"
+            aria-label="Kembali ke bulan ini"
+          >
+            {labelPeriode}
+          </button>
+          <button
+            type="button"
+            aria-label="Bulan berikutnya"
+            disabled={offset === 0 && !kustom}
+            onClick={() => geserBulan(-1)}
+            className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full border bg-card disabled:opacity-40"
+          >
+            <ChevronRight className="size-5" />
+          </button>
+        </div>
 
-      <Card className="min-w-0 gap-0 overflow-hidden py-0">
-        {/* HP: daftar ringkas, tidak pernah melebar */}
-        <div className="stagger divide-y md:hidden">
-          {memuat ? (
-            <div className="py-10">
-              <Spinner className="mx-auto" />
+        {/* 2. ringkasan */}
+        <Card className="gap-0 py-0">
+          <div className="px-4 py-3.5">
+            <p className="text-xs text-muted-foreground">{kustom ? "Total periode" : `Total ${namaBulan}`}</p>
+            <p className="text-2xl font-extrabold tabular">{rupiah(totalPeriode)}</p>
+            <div className="mt-2 flex flex-wrap gap-2 text-xs font-semibold">
+              <span className="rounded-full bg-muted px-2.5 py-1">{semua.length.toLocaleString("id-ID")} transaksi</span>
+              {hariIni.length > 0 && (
+                <span className="rounded-full bg-accent px-2.5 py-1 text-accent-foreground">
+                  Hari ini {rupiah(totalHariIni)} · {hariIni.length}
+                </span>
+              )}
             </div>
-          ) : kosong ? (
-            <EmptyState icon={ReceiptText} title="Belum ada transaksi pada periode ini" />
-          ) : (
-            rows.map((s) => {
-              const r = ringkas(s)
-              return (
-                <button
-                  type="button"
-                  key={s.id}
-                  onClick={() => setDetail(s)}
-                  className={`flex w-full min-w-0 cursor-pointer items-center gap-3 px-4 py-3.5 text-left ${loading ? "opacity-60" : ""}`}
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="flex min-w-0 items-baseline gap-1.5 text-sm font-semibold">
-                      <span className="truncate">{r.pertama}</span>
-                      {r.lain > 0 && <span className="shrink-0 text-xs font-normal text-muted-foreground">+{r.lain} lainnya</span>}
-                    </p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {tanggal(s.tanggal)} · {r.jumlah} barang{s.customers?.nama ? ` · ${s.customers.nama}` : ""}
-                    </p>
-                    <p className="truncate font-mono text-[11px] text-muted-foreground">{noNota(s.id)}</p>
-                  </div>
-                  <p className="shrink-0 text-sm font-bold tabular">{rupiah(s.total)}</p>
-                  <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-                </button>
-              )
-            })
+          </div>
+        </Card>
+
+        {/* 3. cari */}
+        <div>
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Cari nama barang atau nomor nota…"
+              enterKeyHint="search"
+              autoComplete="off"
+              className="h-11 w-full rounded-2xl border border-input bg-card pr-10 pl-10 text-base shadow-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40"
+            />
+            {q && (
+              <button
+                type="button"
+                aria-label="Hapus pencarian"
+                onClick={() => setQ("")}
+                className="absolute top-1/2 right-1.5 grid size-8 -translate-y-1/2 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-muted"
+              >
+                <X className="size-4" />
+              </button>
+            )}
+          </div>
+          {kata && (
+            <p className="mt-1.5 px-1 text-xs text-muted-foreground">
+              Hasil pencarian: {hasil.length.toLocaleString("id-ID")} transaksi ·{" "}
+              <span className="font-semibold text-foreground">{rupiah(totalHasil)}</span>
+            </p>
           )}
         </div>
 
-        {/* Layar lebar: tabel */}
-        <div className="hidden md:block">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Tanggal</TableHead>
-                <TableHead>Barang / Nota</TableHead>
-                <TableHead>Bayar</TableHead>
-                <TableHead className="text-right">Item</TableHead>
-                <TableHead className="text-right">Total</TableHead>
-                <TableHead className="w-12" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {memuat ? (
-                <TableRow>
-                  <TableCell colSpan={6} className="py-10 text-center">
-                    <Spinner className="mx-auto" />
-                  </TableCell>
-                </TableRow>
-              ) : kosong ? (
-                <TableRow>
-                  <TableCell colSpan={6}>
-                    <EmptyState icon={ReceiptText} title="Belum ada transaksi pada periode ini" />
-                  </TableCell>
-                </TableRow>
-              ) : (
-                rows.map((s) => {
-                  const r = ringkas(s)
-                  return (
-                    <TableRow key={s.id} className={`cursor-pointer ${loading ? "opacity-60" : ""}`} onClick={() => setDetail(s)}>
-                      <TableCell className="whitespace-nowrap">{tanggal(s.tanggal)}</TableCell>
-                      <TableCell className="max-w-0 w-full">
-                        <p className="flex min-w-0 items-baseline gap-1.5 font-semibold">
-                          <span className="truncate">{r.pertama}</span>
-                          {r.lain > 0 && <span className="shrink-0 text-xs font-normal text-muted-foreground">+{r.lain} lainnya</span>}
-                        </p>
-                        <p className="truncate font-mono text-xs text-muted-foreground">
-                          {noNota(s.id)}
-                          {s.customers?.nama ? ` · ${s.customers.nama}` : ""}
-                        </p>
-                      </TableCell>
-                      <TableCell>{s.metode_bayar ? <Badge variant="secondary">{s.metode_bayar}</Badge> : "-"}</TableCell>
-                      <TableCell className="text-right tabular">{r.jumlah}</TableCell>
-                      <TableCell className="text-right font-bold whitespace-nowrap tabular">{rupiah(s.total)}</TableCell>
-                      <TableCell>
-                        <Button variant="ghost" size="icon-sm" aria-label="Detail">
-                          <Eye />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  )
-                })
-              )}
-            </TableBody>
-          </Table>
-        </div>
+        {/* 4. daftar per tanggal */}
+        {memuat ? (
+          <div className="py-12">
+            <Spinner className="mx-auto" />
+          </div>
+        ) : hasil.length === 0 ? (
+          <Card className="py-4">
+            <EmptyState
+              icon={ReceiptText}
+              title={kata ? "Tidak ada transaksi yang cocok" : "Belum ada transaksi pada periode ini"}
+            />
+          </Card>
+        ) : (
+          <div className={loading ? "opacity-60" : ""}>
+            {kelompok.map(({ tgl, daftar, tampil }) => {
+              const sub = daftar.reduce((s, r) => s + Number(r.total || 0), 0)
+              return (
+                <section key={tgl}>
+                  <div className="flex items-baseline justify-between gap-3 px-1 pt-3 pb-1.5">
+                    <h2 className="text-xs font-bold tracking-wide text-muted-foreground uppercase">{labelHari(tgl)}</h2>
+                    <p className="text-xs text-muted-foreground tabular">
+                      {daftar.length} transaksi · <span className="font-semibold text-foreground">{rupiah(sub)}</span>
+                    </p>
+                  </div>
+                  <Card className="min-w-0 gap-0 overflow-hidden py-0">
+                    <div className="stagger divide-y">
+                      {tampil.map((s) => {
+                        const r = ringkas(s)
+                        return (
+                          <button
+                            type="button"
+                            key={s.id}
+                            onClick={() => setDetail(s)}
+                            className="flex w-full min-w-0 cursor-pointer items-center gap-3 px-4 py-2.5 text-left"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <p className="line-clamp-2 text-sm leading-snug font-semibold">
+                                {r.pertama}
+                                {r.lain > 0 && (
+                                  <span className="ml-1.5 text-xs font-normal text-muted-foreground">+{r.lain} lainnya</span>
+                                )}
+                              </p>
+                              <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+                                <span>{r.jumlah} barang</span>
+                                {r.dikirim > 0 && (
+                                  <span className="inline-flex items-center gap-1 font-semibold text-primary">
+                                    <Truck className="size-3.5" />
+                                    {r.dikirim} dikirim
+                                  </span>
+                                )}
+                                <span className="font-mono text-[11px]">{noNota(s.id)}</span>
+                              </p>
+                            </div>
+                            <p className="shrink-0 text-sm font-bold tabular">{rupiah(s.total)}</p>
+                            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </Card>
+                </section>
+              )
+            })}
 
-        <Pagination page={page} pageSize={PAGE} total={count} onPage={setPage} />
-      </Card>
+            {hasil.length > batas && (
+              <Button variant="outline" className="mt-4 w-full rounded-xl" onClick={() => setBatas((b) => b + BATAS_AWAL)}>
+                Tampilkan lebih banyak ({(hasil.length - batas).toLocaleString("id-ID")} lagi)
+              </Button>
+            )}
+          </div>
+        )}
 
-      <details className="mt-4 text-sm">
-        <summary className="cursor-pointer font-semibold text-muted-foreground">Filter</summary>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Dari">
-            <Input type="date" value={from} onChange={(e) => setDari(e.target.value)} />
-          </Field>
-          <Field label="Sampai">
-            <Input type="date" value={to} onChange={(e) => setSampai(e.target.value)} />
-          </Field>
-          <Field label="Metode bayar">
-            <NativeSelect value={metode} onChange={(e) => setMetode(e.target.value)}>
-              <option value="">Semua</option>
-              {METODE_BAYAR.map((m) => (
-                <option key={m}>{m}</option>
-              ))}
-            </NativeSelect>
-          </Field>
-          <Field label="Pelanggan">
-            <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nama pelanggan" className="pl-9" />
-            </div>
-          </Field>
-        </div>
-      </details>
-
-      {/* total: bulan berjalan (tanggal 1 sampai akhir bulan), otomatis mulai dari nol tiap tanggal 1 */}
-      <div className="mt-4 border-t pt-3">
-        <div className="flex items-baseline justify-between gap-3">
-          <p className="text-sm font-semibold">{bulanBerjalan ? `Total ${namaBulan}` : "Total periode"}</p>
-          <p className="text-lg font-extrabold tabular">{rupiah(summary.total)}</p>
-        </div>
-        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-          <span>
-            {tanggal(from)} – {tanggal(to)} · {summary.trx.toLocaleString("id-ID")} transaksi
-          </span>
-          {!bulanBerjalan && (
+        {/* 5. filter lanjutan */}
+        <details className="pt-2 text-sm">
+          <summary className="cursor-pointer font-semibold text-muted-foreground">Filter lanjutan</summary>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <Field label="Dari tanggal">
+              <Input type="date" value={from} onChange={(e) => setDari(e.target.value)} />
+            </Field>
+            <Field label="Sampai tanggal">
+              <Input type="date" value={to} onChange={(e) => setSampai(e.target.value)} />
+            </Field>
+            <Field label="Metode bayar">
+              <NativeSelect value={metode} onChange={(e) => setMetode(e.target.value)}>
+                <option value="">Semua</option>
+                {METODE_BAYAR.map((m) => (
+                  <option key={m}>{m}</option>
+                ))}
+              </NativeSelect>
+            </Field>
+          </div>
+          {kustom && (
             <button
               type="button"
               onClick={() => {
                 setDari(null)
                 setSampai(null)
               }}
-              className="cursor-pointer font-semibold text-primary"
+              className="mt-3 cursor-pointer text-xs font-semibold text-primary"
             >
-              Kembali ke bulan ini
+              Kembali ke periode bulan
             </button>
           )}
-        </p>
+        </details>
       </div>
 
-      <DetailDialog sale={detail} onOpenChange={(v) => !v && setDetail(null)} onDeleted={load} onChanged={load} />
+      <DetailDialog sale={detail} onOpenChange={(v) => !v && setDetail(null)} onDeleted={muat} onChanged={muat} />
     </>
   )
 }
