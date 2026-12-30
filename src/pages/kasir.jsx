@@ -1,23 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
-import {
-  CalendarDays,
-  CheckCircle2,
-  ChevronDown,
-  CirclePlus,
-  MessageCircle,
-  Minus,
-  Plus,
-  ShoppingBasket,
-  X,
-} from "lucide-react"
+import { CalendarDays, CheckCircle2, ChevronDown, CirclePlus, MessageCircle, Plus, ShoppingBasket } from "lucide-react"
 import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/hooks/use-auth"
 import { bagikanNota } from "@/lib/nota-gambar"
 import { errMsg, isoDate, noNota, rupiah } from "@/lib/utils"
 import { ProductPicker } from "@/components/product-picker"
-import { PilihAmbil } from "@/components/pilih-ambil"
-import { Spinner } from "@/components/common"
+import { BarisBarang, hargaKosong } from "@/components/baris-barang"
+import { ConfirmDialog, Spinner } from "@/components/common"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -27,8 +17,6 @@ const BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "O
 // Di HP, jangan buka keyboard otomatis saat halaman dimuat (menutupi layar dan menu bawah)
 const LAYAR_SENTUH = typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches
 const newKey = () => `k${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
-const ribuan = (n) => (n === "" ? "" : Number(n).toLocaleString("id-ID"))
-const digit = (s) => s.replace(/\D/g, "")
 
 function labelTanggal(iso) {
   if (!iso) return "Pilih tanggal"
@@ -57,12 +45,12 @@ export default function CatatPenjualanPage() {
   const { profile } = useAuth()
   const searchRef = useRef(null)
   const [cart, setCart] = useState(bacaKeranjang)
-  const [editHarga, setEditHarga] = useState(null)
   const [tanggal, setTanggal] = useState(isoDate())
   const [catatan, setCatatan] = useState("")
   const [bukaCatatan, setBukaCatatan] = useState(false)
   const [saving, setSaving] = useState(false)
   const [lastSale, setLastSale] = useState(null)
+  const [tanyaNol, setTanyaNol] = useState(false)
 
   useEffect(() => {
     try {
@@ -74,6 +62,7 @@ export default function CatatPenjualanPage() {
 
   const total = useMemo(() => cart.reduce((s, i) => s + Number(i.qty) * Number(i.harga_satuan), 0), [cart])
   const jumlah = cart.reduce((s, i) => s + (Number(i.qty) || 0), 0)
+  const itemNol = cart.filter(hargaKosong)
   const dalamKeranjang = useMemo(
     () => Object.fromEntries(cart.filter((i) => i.product_id).map((i) => [i.product_id, Number(i.qty) || 0])),
     [cart],
@@ -103,17 +92,22 @@ export default function CatatPenjualanPage() {
 
   const update = (key, patch) => setCart((c) => c.map((i) => (i.key === key ? { ...i, ...patch } : i)))
 
-  async function simpan() {
+  /** paksa = true: lanjut menyimpan walau ada barang berharga Rp 0 (sudah dikonfirmasi) */
+  async function simpan(paksa = false) {
     const items = cart.map((i) => ({
       product_id: i.product_id,
       nama_produk: i.nama_produk.trim(),
       qty: Number(i.qty),
-      harga_satuan: Number(i.harga_satuan),
+      harga_satuan: Number(i.harga_satuan) || 0,
       kirim: !!i.kirim,
     }))
     if (!tanggal) return toast.error("Tanggal wajib diisi")
     if (items.some((i) => !i.nama_produk)) return toast.error("Nama item manual wajib diisi")
     if (items.some((i) => !(i.qty > 0))) return toast.error("Qty harus lebih dari 0")
+    if (!paksa && itemNol.length > 0) {
+      setTanyaNol(true)
+      return
+    }
 
     setSaving(true)
     const { data: id, error } = await supabase.rpc("create_sale", {
@@ -216,77 +210,12 @@ export default function CatatPenjualanPage() {
         ) : (
           <div className="stagger divide-y border-t">
             {cart.map((i) => (
-              <div key={i.key} className="space-y-2 px-3 py-2.5">
-                {/* baris 1: nama produk (tanpa brand, maksimal 2 baris) */}
-                <div className="flex items-start gap-2">
-                  <div className="min-w-0 flex-1">
-                    {i.manual ? (
-                      <Input
-                        value={i.nama_produk}
-                        onChange={(e) => update(i.key, { nama_produk: e.target.value })}
-                        placeholder="Nama item"
-                        className="h-9 text-sm"
-                      />
-                    ) : (
-                      <p className="line-clamp-2 text-xs leading-snug font-semibold">{i.nama_produk}</p>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    aria-label="Hapus item"
-                    className="-mt-1.5 -mr-2 grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-muted"
-                    onClick={() => setCart((c) => c.filter((x) => x.key !== i.key))}
-                  >
-                    <X className="size-4" />
-                  </button>
-                </div>
-
-                {/* baris 2: pcs, harga (Rp), dibawa (keranjang) / dikirim (truk) */}
-                <div className="flex items-center gap-1.5">
-                  <div className="flex h-9 shrink-0 items-center rounded-xl border bg-background">
-                    <span className="pr-0.5 pl-2.5 text-[11px] text-muted-foreground">pcs</span>
-                    <button
-                      type="button"
-                      aria-label="Kurangi"
-                      className="grid h-9 w-7 cursor-pointer place-items-center"
-                      onClick={() => update(i.key, { qty: Math.max(1, Number(i.qty) - 1) })}
-                    >
-                      <Minus className="size-3.5" />
-                    </button>
-                    <input
-                      inputMode="numeric"
-                      aria-label="Qty"
-                      value={i.qty}
-                      onFocus={(e) => e.target.select()}
-                      onChange={(e) => update(i.key, { qty: digit(e.target.value) })}
-                      className="w-6 bg-transparent text-center text-sm font-semibold outline-none tabular"
-                    />
-                    <button
-                      type="button"
-                      aria-label="Tambah"
-                      className="grid h-9 w-7 cursor-pointer place-items-center"
-                      onClick={() => update(i.key, { qty: Number(i.qty) + 1 })}
-                    >
-                      <Plus className="size-3.5" />
-                    </button>
-                  </div>
-                  {/* satu harga: tampil total barang, saat diketuk mengubah harga satuan */}
-                  <label className="flex h-9 min-w-0 flex-1 items-center gap-1 rounded-xl border bg-background px-2 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/30">
-                    <span className="text-[11px] text-muted-foreground">Rp</span>
-                    <input
-                      inputMode="numeric"
-                      aria-label="Harga"
-                      placeholder="Harga"
-                      value={ribuan(editHarga === i.key || i.harga_satuan === "" ? i.harga_satuan : Number(i.qty) * Number(i.harga_satuan))}
-                      onFocus={() => setEditHarga(i.key)}
-                      onBlur={() => setEditHarga(null)}
-                      onChange={(e) => update(i.key, { harga_satuan: digit(e.target.value) })}
-                      className="min-w-0 flex-1 bg-transparent text-right text-xs font-bold outline-none tabular"
-                    />
-                  </label>
-                  <PilihAmbil kirim={i.kirim} onChange={(kirim) => update(i.key, { kirim })} />
-                </div>
-              </div>
+              <BarisBarang
+                key={i.key}
+                item={i}
+                onChange={(patch) => update(i.key, patch)}
+                onRemove={() => setCart((c) => c.filter((x) => x.key !== i.key))}
+              />
             ))}
           </div>
         )}
@@ -319,12 +248,25 @@ export default function CatatPenjualanPage() {
             size="lg"
             className="h-12 shrink-0 rounded-xl px-5 disabled:bg-accent disabled:text-muted-foreground disabled:opacity-100"
             disabled={saving || cart.length === 0}
-            onClick={simpan}
+            onClick={() => simpan(false)}
           >
             {saving ? <Spinner /> : <CheckCircle2 />} Simpan Penjualan
           </Button>
         </div>
       </Card>
+
+      <ConfirmDialog
+        open={tanyaNol}
+        onOpenChange={setTanyaNol}
+        title="Ada barang berharga Rp 0"
+        description={`${itemNol.length} barang belum berharga: ${itemNol
+          .slice(0, 3)
+          .map((i) => i.nama_produk || "(tanpa nama)")
+          .join(", ")}${itemNol.length > 3 ? ", …" : ""}. Tetap simpan?`}
+        confirmText="Tetap simpan"
+        cancelText="Periksa lagi"
+        onConfirm={() => simpan(true)}
+      />
     </div>
   )
 }

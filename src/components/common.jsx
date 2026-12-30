@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react"
+import { ChevronLeft, ChevronRight, CircleAlert, Loader2, RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -65,6 +65,26 @@ export function EmptyState({ icon: Icon, title, children }) {
   )
 }
 
+/** Gagal memuat data: bukan "kosong", dengan alasan dan jalan keluar (Muat ulang) */
+export function GagalMuat({ judul = "Gagal memuat data", pesan, onRetry }) {
+  return (
+    <div role="alert" className="flex flex-col items-center justify-center gap-2 px-6 py-12 text-center">
+      <div className="mb-1 rounded-full bg-destructive/10 p-3 text-destructive">
+        <CircleAlert className="size-6" />
+      </div>
+      <p className="font-semibold">{judul}</p>
+      <p className="max-w-sm text-sm text-muted-foreground">
+        {pesan || "Periksa koneksi internet Anda lalu coba lagi."} Data Anda tidak hilang.
+      </p>
+      {onRetry && (
+        <Button variant="outline" className="mt-2" onClick={onRetry}>
+          <RefreshCw /> Muat ulang
+        </Button>
+      )}
+    </div>
+  )
+}
+
 export function Pagination({ page, pageSize, total, onPage }) {
   const pages = Math.max(1, Math.ceil(total / pageSize))
   if (total <= pageSize) return null
@@ -107,6 +127,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmText = "Ya, lanjutkan",
+  cancelText = "Batal",
   destructive = false,
   onConfirm,
 }) {
@@ -129,7 +150,7 @@ export function ConfirmDialog({
         </DialogHeader>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
-            Batal
+            {cancelText}
           </Button>
           <Button variant={destructive ? "destructive" : "default"} onClick={run} disabled={busy}>
             {busy && <Spinner />}
