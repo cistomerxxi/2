@@ -1,13 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import {
   ChevronLeft,
   ChevronRight,
   CirclePlus,
   MessageCircle,
-  Minus,
   Pencil,
-  Plus,
   ReceiptText,
   Search,
   Trash2,
@@ -18,9 +16,11 @@ import { fetchAll, supabase } from "@/lib/supabase"
 import { useAuth } from "@/hooks/use-auth"
 import { bagikanNota } from "@/lib/nota-gambar"
 import { METODE_BAYAR, angka, errMsg, isoDate, noNota, rupiah, tanggal, tanggalWaktu } from "@/lib/utils"
-import { ConfirmDialog, EmptyState, Spinner } from "@/components/common"
+import { ConfirmDialog, EmptyState, GagalMuat, Spinner } from "@/components/common"
+import { useJagaTutup } from "@/components/jaga-tutup"
 import { ProductPicker } from "@/components/product-picker"
-import { LabelAmbil, PilihAmbil } from "@/components/pilih-ambil"
+import { BarisBarang, hargaKosong } from "@/components/baris-barang"
+import { LabelAmbil } from "@/components/pilih-ambil"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input, NativeSelect } from "@/components/ui/input"
@@ -33,8 +33,6 @@ const BULAN_PENDEK = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "S
 const SELECT_SALES =
   "id,tanggal,total,metode_bayar,catatan,created_at,customers(nama),profiles!sales_created_by_fkey(nama),sale_items(nama_produk,kirim)"
 
-const ribuan = (n) => (n === "" ? "" : Number(n).toLocaleString("id-ID"))
-const digit = (s) => s.replace(/\D/g, "")
 const newKey = () => `k${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
 
 /** "Hari ini", "Kemarin", atau "Selasa, 23 Des" */
@@ -61,88 +59,19 @@ function ringkas(s) {
   }
 }
 
-/** Satu baris barang saat mengedit transaksi (sama dengan baris keranjang di halaman Catat) */
-function BarisEdit({ item, editHarga, setEditHarga, onChange, onRemove }) {
-  return (
-    <div className="min-w-0 space-y-2 px-3 py-2.5">
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
-          {item.manual ? (
-            <Input
-              value={item.nama_produk}
-              onChange={(e) => onChange({ nama_produk: e.target.value })}
-              placeholder="Nama item"
-              className="h-9 text-sm"
-            />
-          ) : (
-            <p className="line-clamp-2 text-xs leading-snug font-semibold">{item.nama_produk}</p>
-          )}
-        </div>
-        <button
-          type="button"
-          aria-label="Hapus item"
-          className="-mt-1.5 -mr-2 grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-muted"
-          onClick={onRemove}
-        >
-          <X className="size-4" />
-        </button>
-      </div>
-
-      <div className="flex items-center gap-1.5">
-        <div className="flex h-9 shrink-0 items-center rounded-xl border bg-background">
-          <span className="pr-0.5 pl-2.5 text-[11px] text-muted-foreground">pcs</span>
-          <button
-            type="button"
-            aria-label="Kurangi"
-            className="grid h-9 w-7 cursor-pointer place-items-center"
-            onClick={() => onChange({ qty: Math.max(1, Number(item.qty) - 1) })}
-          >
-            <Minus className="size-3.5" />
-          </button>
-          <input
-            inputMode="numeric"
-            aria-label="Qty"
-            value={item.qty}
-            onFocus={(e) => e.target.select()}
-            onChange={(e) => onChange({ qty: digit(e.target.value) })}
-            className="w-6 bg-transparent text-center text-sm font-semibold outline-none tabular"
-          />
-          <button
-            type="button"
-            aria-label="Tambah"
-            className="grid h-9 w-7 cursor-pointer place-items-center"
-            onClick={() => onChange({ qty: Number(item.qty) + 1 })}
-          >
-            <Plus className="size-3.5" />
-          </button>
-        </div>
-        {/* satu harga: tampil total barang, saat diketuk mengubah harga satuan */}
-        <label className="flex h-9 min-w-0 flex-1 items-center gap-1 rounded-xl border bg-background px-2 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/30">
-          <span className="text-[11px] text-muted-foreground">Rp</span>
-          <input
-            inputMode="numeric"
-            aria-label="Harga"
-            placeholder="Harga"
-            value={ribuan(editHarga === item.key || item.harga_satuan === "" ? item.harga_satuan : Number(item.qty) * Number(item.harga_satuan))}
-            onFocus={() => setEditHarga(item.key)}
-            onBlur={() => setEditHarga(null)}
-            onChange={(e) => onChange({ harga_satuan: digit(e.target.value) })}
-            className="min-w-0 flex-1 bg-transparent text-right text-xs font-bold outline-none tabular"
-          />
-        </label>
-        <PilihAmbil kirim={item.kirim} onChange={(kirim) => onChange({ kirim })} />
-      </div>
-    </div>
-  )
-}
-
 function DetailDialog({ sale, onOpenChange, onDeleted, onChanged }) {
   const { isAdmin } = useAuth()
   const [items, setItems] = useState(null)
   const [confirm, setConfirm] = useState(false)
   const [draft, setDraft] = useState(null) // null = mode lihat, objek = mode ubah
-  const [editHarga, setEditHarga] = useState(null)
+  const awalDraft = useRef("")
   const [saving, setSaving] = useState(false)
+  const [tanyaNol, setTanyaNol] = useState(false)
+
+  // ada perubahan yang belum disimpan? tanya dulu sebelum menutup / membatalkan
+  const kotor = !!draft && JSON.stringify(draft) !== awalDraft.current
+  const jagaTutup = useJagaTutup(kotor, () => onOpenChange(false))
+  const jagaBatal = useJagaTutup(kotor, () => setDraft(null))
 
   useEffect(() => {
     setItems(null)
@@ -174,20 +103,34 @@ function DetailDialog({ sale, onOpenChange, onDeleted, onChanged }) {
     }
   }
 
+  /** Hapus = pindah ke sampah; bisa diurungkan 12 detik lewat tombol di notifikasi */
   async function hapus() {
-    const { error } = await supabase.from("sales").delete().eq("id", sale.id)
+    const id = sale.id
+    const nota = noNota(id)
+    const { error } = await supabase.from("sales").update({ dihapus_pada: new Date().toISOString() }).eq("id", id)
     if (error) {
       toast.error(errMsg(error))
       return false
     }
-    toast.success("Transaksi dihapus")
     onOpenChange(false)
     onDeleted()
+    toast(`${nota} dihapus`, {
+      duration: 12000,
+      action: {
+        label: "Urungkan",
+        onClick: async () => {
+          const { error: e } = await supabase.from("sales").update({ dihapus_pada: null }).eq("id", id)
+          if (e) return toast.error(errMsg(e))
+          toast.success(`${nota} dikembalikan`)
+          onDeleted()
+        },
+      },
+    })
   }
 
   // ---------- mode ubah ----------
   function mulaiUbah() {
-    setDraft({
+    const d = {
       tanggal: sale.tanggal,
       catatan: sale.catatan || "",
       items: items.map((i) => ({
@@ -199,7 +142,9 @@ function DetailDialog({ sale, onOpenChange, onDeleted, onChanged }) {
         kirim: !!i.kirim,
         manual: !i.product_id,
       })),
-    })
+    }
+    awalDraft.current = JSON.stringify(d)
+    setDraft(d)
   }
 
   const ubahItem = (key, patch) =>
@@ -224,13 +169,17 @@ function DetailDialog({ sale, onOpenChange, onDeleted, onChanged }) {
     }))
 
   const totalDraft = draft ? draft.items.reduce((s, i) => s + Number(i.qty) * Number(i.harga_satuan), 0) : 0
+  const itemNol = draft ? draft.items.filter(hargaKosong) : []
 
-  async function simpanUbah() {
+  async function simpanUbah(paksa = false) {
     if (!draft.tanggal) return toast.error("Tanggal wajib diisi")
     if (draft.items.length === 0) return toast.error("Minimal satu barang")
     if (draft.items.some((i) => !i.nama_produk.trim())) return toast.error("Nama item wajib diisi")
     if (draft.items.some((i) => !(Number(i.qty) > 0))) return toast.error("Qty harus lebih dari 0")
-    if (draft.items.some((i) => i.harga_satuan === "")) return toast.error("Harga wajib diisi")
+    if (!paksa && itemNol.length > 0) {
+      setTanyaNol(true)
+      return
+    }
 
     setSaving(true)
     const { error } = await supabase.rpc("update_sale", {
@@ -241,7 +190,7 @@ function DetailDialog({ sale, onOpenChange, onDeleted, onChanged }) {
         product_id: i.product_id,
         nama_produk: i.nama_produk.trim(),
         qty: Number(i.qty),
-        harga_satuan: Number(i.harga_satuan),
+        harga_satuan: Number(i.harga_satuan) || 0,
         kirim: !!i.kirim,
       })),
     })
@@ -258,7 +207,7 @@ function DetailDialog({ sale, onOpenChange, onDeleted, onChanged }) {
 
   return (
     <>
-      <Dialog open={!!sale} onOpenChange={(v) => !saving && onOpenChange(v)}>
+      <Dialog open={!!sale} onOpenChange={(v) => !v && !saving && jagaTutup.minta()}>
         <DialogContent className="max-w-2xl overflow-x-hidden">
           <DialogHeader>
             <DialogTitle>{draft ? `Ubah ${noNota(sale?.id)}` : noNota(sale?.id)}</DialogTitle>
@@ -314,11 +263,9 @@ function DetailDialog({ sale, onOpenChange, onDeleted, onChanged }) {
                   <p className="px-4 py-6 text-center text-sm text-muted-foreground">Belum ada barang. Cari dan tambahkan produk.</p>
                 ) : (
                   draft.items.map((i) => (
-                    <BarisEdit
+                    <BarisBarang
                       key={i.key}
                       item={i}
-                      editHarga={editHarga}
-                      setEditHarga={setEditHarga}
                       onChange={(patch) => ubahItem(i.key, patch)}
                       onRemove={() => hapusItem(i.key)}
                     />
@@ -331,10 +278,10 @@ function DetailDialog({ sale, onOpenChange, onDeleted, onChanged }) {
               </div>
 
               <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setDraft(null)} disabled={saving}>
+                <Button type="button" variant="outline" onClick={jagaBatal.minta} disabled={saving}>
                   Batal
                 </Button>
-                <Button type="button" onClick={simpanUbah} disabled={saving}>
+                <Button type="button" onClick={() => simpanUbah(false)} disabled={saving}>
                   {saving ? <Spinner /> : null} Simpan perubahan
                 </Button>
               </DialogFooter>
@@ -395,14 +342,31 @@ function DetailDialog({ sale, onOpenChange, onDeleted, onChanged }) {
           )}
         </DialogContent>
       </Dialog>
+
+      {jagaTutup.dialog}
+      {jagaBatal.dialog}
+
       <ConfirmDialog
         open={confirm}
         onOpenChange={setConfirm}
-        title="Hapus transaksi?"
-        description="Transaksi beserta seluruh itemnya akan dihapus permanen."
-        confirmText="Hapus"
+        title={`Hapus ${noNota(sale?.id)}?`}
+        description={`${sale?.sale_items?.length ?? 0} barang senilai ${rupiah(sale?.total)} (${tanggal(sale?.tanggal)}) akan dihapus, dan total bulan itu berkurang sebesar itu. Setelah dihapus, Anda punya 12 detik untuk mengurungkan.`}
+        confirmText="Hapus transaksi"
         destructive
         onConfirm={hapus}
+      />
+
+      <ConfirmDialog
+        open={tanyaNol}
+        onOpenChange={setTanyaNol}
+        title="Ada barang berharga Rp 0"
+        description={`${itemNol.length} barang belum berharga: ${itemNol
+          .slice(0, 3)
+          .map((i) => i.nama_produk || "(tanpa nama)")
+          .join(", ")}${itemNol.length > 3 ? ", …" : ""}. Tetap simpan?`}
+        confirmText="Tetap simpan"
+        cancelText="Periksa lagi"
+        onConfirm={() => simpanUbah(true)}
       />
     </>
   )
@@ -418,6 +382,7 @@ export default function PenjualanPage() {
   const [q, setQ] = useState("")
   const [batas, setBatas] = useState(BATAS_AWAL)
   const [rows, setRows] = useState(null)
+  const [galat, setGalat] = useState(null)
   const [loading, setLoading] = useState(true)
   const [detail, setDetail] = useState(null)
   const [, setTik] = useState(0)
@@ -443,9 +408,10 @@ export default function PenjualanPage() {
 
   const muat = useCallback(async () => {
     setLoading(true)
+    setGalat(null)
     try {
       const data = await fetchAll(() => {
-        let query = supabase.from("sales").select(SELECT_SALES)
+        let query = supabase.from("sales").select(SELECT_SALES).is("dihapus_pada", null)
         if (from) query = query.gte("tanggal", from)
         if (to) query = query.lte("tanggal", to)
         if (metode) query = query.eq("metode_bayar", metode)
@@ -456,8 +422,8 @@ export default function PenjualanPage() {
       )
       setRows(data)
     } catch (e) {
-      toast.error(errMsg(e))
-      setRows((r) => r ?? [])
+      // gagal memuat bukan berarti kosong: tampilkan sebagai kesalahan dengan tombol Muat ulang
+      setGalat(errMsg(e))
     } finally {
       setLoading(false)
     }
@@ -512,6 +478,7 @@ export default function PenjualanPage() {
     setOffset((o) => Math.max(0, o + arah))
   }
 
+  const gagalTotal = galat !== null && rows === null
   const memuat = rows === null && loading
   const labelPeriode = kustom ? `${tanggal(from)} – ${tanggal(to)}` : namaBulan
 
@@ -551,15 +518,17 @@ export default function PenjualanPage() {
         <Card className="gap-0 py-0">
           <div className="px-4 py-3.5">
             <p className="text-xs text-muted-foreground">{kustom ? "Total periode" : `Total ${namaBulan}`}</p>
-            <p className="text-2xl font-extrabold tabular">{rupiah(totalPeriode)}</p>
-            <div className="mt-2 flex flex-wrap gap-2 text-xs font-semibold">
-              <span className="rounded-full bg-muted px-2.5 py-1">{semua.length.toLocaleString("id-ID")} transaksi</span>
-              {hariIni.length > 0 && (
-                <span className="rounded-full bg-accent px-2.5 py-1 text-accent-foreground">
-                  Hari ini {rupiah(totalHariIni)} · {hariIni.length}
-                </span>
-              )}
-            </div>
+            <p className="text-2xl font-extrabold tabular">{gagalTotal ? "–" : rupiah(totalPeriode)}</p>
+            {!gagalTotal && (
+              <div className="mt-2 flex flex-wrap gap-2 text-xs font-semibold">
+                <span className="rounded-full bg-muted px-2.5 py-1">{semua.length.toLocaleString("id-ID")} transaksi</span>
+                {hariIni.length > 0 && (
+                  <span className="rounded-full bg-accent px-2.5 py-1 text-accent-foreground">
+                    Hari ini {rupiah(totalHariIni)} · {hariIni.length}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         </Card>
 
@@ -587,15 +556,32 @@ export default function PenjualanPage() {
             )}
           </div>
           {kata && (
-            <p className="mt-1.5 px-1 text-xs text-muted-foreground">
+            <p className="mt-1.5 px-1 text-xs text-muted-foreground" role="status">
               Hasil pencarian: {hasil.length.toLocaleString("id-ID")} transaksi ·{" "}
               <span className="font-semibold text-foreground">{rupiah(totalHasil)}</span>
             </p>
           )}
         </div>
 
+        {/* peringatan: pembaruan gagal, tetapi data lama masih ada */}
+        {galat !== null && rows !== null && (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive"
+          >
+            <span>Gagal memperbarui. Data di bawah mungkin belum terbaru.</span>
+            <button type="button" onClick={muat} className="cursor-pointer font-semibold underline">
+              Muat ulang
+            </button>
+          </div>
+        )}
+
         {/* 4. daftar per tanggal */}
-        {memuat ? (
+        {gagalTotal ? (
+          <Card>
+            <GagalMuat judul="Gagal memuat transaksi" pesan={galat} onRetry={muat} />
+          </Card>
+        ) : memuat ? (
           <div className="py-12">
             <Spinner className="mx-auto" />
           </div>
@@ -603,8 +589,14 @@ export default function PenjualanPage() {
           <Card className="py-4">
             <EmptyState
               icon={ReceiptText}
-              title={kata ? "Tidak ada transaksi yang cocok" : "Belum ada transaksi pada periode ini"}
-            />
+              title={kata ? `Tidak ada transaksi untuk “${q.trim()}”` : "Belum ada transaksi pada periode ini"}
+            >
+              {kata && (
+                <Button variant="outline" className="mt-2" onClick={() => setQ("")}>
+                  Hapus pencarian
+                </Button>
+              )}
+            </EmptyState>
           </Card>
         ) : (
           <div className={loading ? "opacity-60" : ""}>
@@ -637,7 +629,6 @@ export default function PenjualanPage() {
                                 )}
                               </p>
                               <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-                                <span>{r.jumlah} barang</span>
                                 {r.dikirim > 0 && (
                                   <span className="inline-flex items-center gap-1 font-semibold text-primary">
                                     <Truck className="size-3.5" />

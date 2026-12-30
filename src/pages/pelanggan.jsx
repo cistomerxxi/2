@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { Pencil, Plus, Search, Trash2, Users } from "lucide-react"
 import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/hooks/use-auth"
 import { useDebounce } from "@/hooks/use-debounce"
 import { errMsg, rupiah, tanggal } from "@/lib/utils"
-import { ConfirmDialog, EmptyState, PageHeader, Pagination, Spinner } from "@/components/common"
+import { ConfirmDialog, EmptyState, GagalMuat, PageHeader, Pagination, Spinner } from "@/components/common"
+import { useJagaTutup } from "@/components/jaga-tutup"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -19,13 +20,21 @@ function CustomerForm({ open, onOpenChange, customer, onSaved }) {
   const [nama, setNama] = useState("")
   const [kontak, setKontak] = useState("")
   const [busy, setBusy] = useState(false)
+  const awal = useRef("")
 
   useEffect(() => {
     if (open) {
-      setNama(customer?.nama ?? "")
-      setKontak(customer?.kontak ?? "")
+      const n = customer?.nama ?? ""
+      const k = customer?.kontak ?? ""
+      awal.current = JSON.stringify([n, k])
+      setNama(n)
+      setKontak(k)
     }
   }, [open, customer])
+
+  // ada isian yang belum disimpan? tanya dulu sebelum menutup
+  const kotor = open && JSON.stringify([nama, kontak]) !== awal.current
+  const { minta, dialog } = useJagaTutup(kotor, () => onOpenChange(false))
 
   async function submit(e) {
     e.preventDefault()
@@ -43,29 +52,32 @@ function CustomerForm({ open, onOpenChange, customer, onSaved }) {
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>{customer ? "Ubah pelanggan" : "Tambah pelanggan"}</DialogTitle>
-        </DialogHeader>
-        <form onSubmit={submit} className="grid gap-4">
-          <Field label="Nama" htmlFor="c-nama">
-            <Input id="c-nama" value={nama} onChange={(e) => setNama(e.target.value)} autoFocus required />
-          </Field>
-          <Field label="Kontak" htmlFor="c-kontak">
-            <Input id="c-kontak" value={kontak} onChange={(e) => setKontak(e.target.value)} />
-          </Field>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => onOpenChange(false)}>
-              Batal
-            </Button>
-            <Button type="submit" disabled={busy}>
-              {busy && <Spinner />} Simpan
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog open={open} onOpenChange={(v) => (v ? onOpenChange(true) : !busy && minta())}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{customer ? "Ubah pelanggan" : "Tambah pelanggan"}</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={submit} className="grid gap-4">
+            <Field label="Nama" htmlFor="c-nama">
+              <Input id="c-nama" value={nama} onChange={(e) => setNama(e.target.value)} autoFocus required />
+            </Field>
+            <Field label="Kontak" htmlFor="c-kontak">
+              <Input id="c-kontak" value={kontak} onChange={(e) => setKontak(e.target.value)} />
+            </Field>
+            <DialogFooter>
+              <Button variant="outline" onClick={minta} disabled={busy}>
+                Batal
+              </Button>
+              <Button type="submit" disabled={busy}>
+                {busy && <Spinner />} Simpan
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+      {dialog}
+    </>
   )
 }
 
@@ -77,12 +89,14 @@ export default function PelangganPage() {
   const [rows, setRows] = useState([])
   const [count, setCount] = useState(0)
   const [loading, setLoading] = useState(true)
+  const [galat, setGalat] = useState(null)
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [toDelete, setToDelete] = useState(null)
 
   const load = useCallback(async () => {
     setLoading(true)
+    setGalat(null)
     let query = supabase
       .from("customer_stats")
       .select("*", { count: "exact" })
@@ -92,7 +106,8 @@ export default function PelangganPage() {
     if (dq) query = query.ilike("nama", `%${dq}%`)
     const { data, count: c, error } = await query
     setLoading(false)
-    if (error) return toast.error(errMsg(error))
+    // gagal memuat bukan berarti kosong: tampilkan sebagai kesalahan dengan tombol Muat ulang
+    if (error) return setGalat(errMsg(error))
     setRows(data)
     setCount(c ?? 0)
   }, [dq, page])
@@ -132,6 +147,20 @@ export default function PelangganPage() {
             <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama pelanggan…" className="pl-9" />
           </div>
         </div>
+
+        {/* pembaruan gagal, tetapi data lama masih ada */}
+        {galat && rows.length > 0 && (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-2 border-b bg-destructive/5 px-4 py-2 text-xs text-destructive"
+          >
+            <span>Gagal memperbarui. Data di bawah mungkin belum terbaru.</span>
+            <button type="button" onClick={load} className="cursor-pointer font-semibold underline">
+              Muat ulang
+            </button>
+          </div>
+        )}
+
         <Table>
           <TableHeader>
             <TableRow>
@@ -144,7 +173,13 @@ export default function PelangganPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {loading && rows.length === 0 ? (
+            {galat && rows.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={6}>
+                  <GagalMuat judul="Gagal memuat pelanggan" pesan={galat} onRetry={load} />
+                </TableCell>
+              </TableRow>
+            ) : loading && rows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="py-10 text-center">
                   <Spinner className="mx-auto" />

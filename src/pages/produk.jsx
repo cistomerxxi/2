@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { FileUp, Package, Pencil, Plus, Search, Trash2 } from "lucide-react"
 import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/hooks/use-auth"
 import { useDebounce } from "@/hooks/use-debounce"
 import { errMsg, parseAngka, rupiah } from "@/lib/utils"
-import { ConfirmDialog, EmptyState, PageHeader, Pagination, Spinner } from "@/components/common"
+import { ConfirmDialog, EmptyState, GagalMuat, PageHeader, Pagination, Spinner } from "@/components/common"
+import { useJagaTutup } from "@/components/jaga-tutup"
 import { ImportDialog } from "@/components/import-produk"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -21,17 +22,25 @@ const PAGE = 25
 function ProductForm({ open, onOpenChange, product, onSaved }) {
   const [form, setForm] = useState({ nama: "", brand: "", sku: "", harga: "", aktif: true })
   const [busy, setBusy] = useState(false)
+  const awal = useRef("")
 
   useEffect(() => {
-    if (open)
-      setForm({
+    if (open) {
+      const f = {
         nama: product?.nama ?? "",
         brand: product?.brand ?? "",
         sku: product?.sku ?? "",
         harga: product?.harga ?? "",
         aktif: product?.aktif ?? true,
-      })
+      }
+      awal.current = JSON.stringify(f)
+      setForm(f)
+    }
   }, [open, product])
+
+  // ada isian yang belum disimpan? tanya dulu sebelum menutup
+  const kotor = open && JSON.stringify(form) !== awal.current
+  const { minta, dialog } = useJagaTutup(kotor, () => onOpenChange(false))
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
 
@@ -60,42 +69,45 @@ function ProductForm({ open, onOpenChange, product, onSaved }) {
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{product ? "Ubah produk" : "Tambah produk"}</DialogTitle>
-          <DialogDescription>Kombinasi nama + brand harus unik.</DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit} className="grid gap-4">
-          <Field label="Nama produk" htmlFor="p-nama">
-            <Input id="p-nama" value={form.nama} onChange={set("nama")} autoFocus required />
-          </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Brand" htmlFor="p-brand">
-              <Input id="p-brand" value={form.brand} onChange={set("brand")} />
+    <>
+      <Dialog open={open} onOpenChange={(v) => (v ? onOpenChange(true) : !busy && minta())}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{product ? "Ubah produk" : "Tambah produk"}</DialogTitle>
+            <DialogDescription>Kombinasi nama + brand harus unik.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={submit} className="grid gap-4">
+            <Field label="Nama produk" htmlFor="p-nama">
+              <Input id="p-nama" value={form.nama} onChange={set("nama")} autoFocus required />
             </Field>
-            <Field label="SKU / kode" htmlFor="p-sku">
-              <Input id="p-sku" value={form.sku} onChange={set("sku")} />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Brand" htmlFor="p-brand">
+                <Input id="p-brand" value={form.brand} onChange={set("brand")} />
+              </Field>
+              <Field label="SKU / kode" htmlFor="p-sku">
+                <Input id="p-sku" value={form.sku} onChange={set("sku")} />
+              </Field>
+            </div>
+            <Field label="Harga jual (Rp)" htmlFor="p-harga">
+              <Input id="p-harga" inputMode="numeric" value={form.harga} onChange={set("harga")} className="tabular" required />
             </Field>
-          </div>
-          <Field label="Harga jual (Rp)" htmlFor="p-harga">
-            <Input id="p-harga" inputMode="numeric" value={form.harga} onChange={set("harga")} className="tabular" required />
-          </Field>
-          <label className="flex items-center gap-3 text-sm font-medium">
-            <Switch checked={form.aktif} onCheckedChange={(v) => setForm((f) => ({ ...f, aktif: v }))} />
-            Produk aktif (muncul di kasir)
-          </label>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => onOpenChange(false)}>
-              Batal
-            </Button>
-            <Button type="submit" disabled={busy}>
-              {busy && <Spinner />} Simpan
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+            <label className="flex items-center gap-3 text-sm font-medium">
+              <Switch checked={form.aktif} onCheckedChange={(v) => setForm((f) => ({ ...f, aktif: v }))} />
+              Produk aktif (muncul di kasir)
+            </label>
+            <DialogFooter>
+              <Button variant="outline" onClick={minta} disabled={busy}>
+                Batal
+              </Button>
+              <Button type="submit" disabled={busy}>
+                {busy && <Spinner />} Simpan
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+      {dialog}
+    </>
   )
 }
 
@@ -108,6 +120,7 @@ export default function ProdukPage() {
   const [rows, setRows] = useState([])
   const [count, setCount] = useState(0)
   const [loading, setLoading] = useState(true)
+  const [galat, setGalat] = useState(null)
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [importOpen, setImportOpen] = useState(false)
@@ -115,6 +128,7 @@ export default function ProdukPage() {
 
   const load = useCallback(async () => {
     setLoading(true)
+    setGalat(null)
     try {
       if (dq) {
         const { data, error } = await supabase.rpc("search_products", {
@@ -139,7 +153,8 @@ export default function ProdukPage() {
         setCount(c ?? 0)
       }
     } catch (e) {
-      toast.error(errMsg(e))
+      // gagal memuat bukan berarti kosong: tampilkan sebagai kesalahan dengan tombol Muat ulang
+      setGalat(errMsg(e))
     } finally {
       setLoading(false)
     }
@@ -203,10 +218,23 @@ export default function ProdukPage() {
           </NativeSelect>
         </div>
 
-        {dq && (
+        {dq && !galat && (
           <p className="border-b bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
             Menampilkan maksimal 50 hasil paling relevan untuk “{dq}”.
           </p>
+        )}
+
+        {/* pembaruan gagal, tetapi data lama masih ada */}
+        {galat && rows.length > 0 && (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-2 border-b bg-destructive/5 px-4 py-2 text-xs text-destructive"
+          >
+            <span>Gagal memperbarui. Data di bawah mungkin belum terbaru.</span>
+            <button type="button" onClick={load} className="cursor-pointer font-semibold underline">
+              Muat ulang
+            </button>
+          </div>
         )}
 
         <Table>
@@ -221,7 +249,13 @@ export default function ProdukPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {loading && rows.length === 0 ? (
+            {galat && rows.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={6}>
+                  <GagalMuat judul="Gagal memuat produk" pesan={galat} onRetry={load} />
+                </TableCell>
+              </TableRow>
+            ) : loading && rows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="py-10 text-center">
                   <Spinner className="mx-auto" />
